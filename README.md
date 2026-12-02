@@ -69,7 +69,7 @@ Settings lets you choose the search position, theme, Home sections, and remote d
 
 Voyager contains no analytics or tracking. Local browsing works without internet access; network connections are user-initiated. Remote passwords are encrypted with a device-bound Android Keystore key, and saved connections and SSH keys are excluded from Android backup and device transfer.
 
-SFTP remembers server host keys and rejects unexpected changes. HTTPS WebDAV validates certificates through Android's trusted authorities. FTP and HTTP WebDAV are unencrypted. Ordinary local browsing never requests root; root sessions require confirmation and authorization through your device's `su` manager. Shizuku sessions require a running Shizuku service and authorization in its permission dialog. Open one from Settings → Storage access → Open Shizuku session.
+SFTP remembers server host keys and rejects unexpected changes. HTTPS WebDAV validates certificates through Android's trusted authorities. FTP and HTTP WebDAV are unencrypted. Ordinary local browsing never requests root; root sessions require confirmation and authorization through your device's `su` manager. Shizuku sessions require a running Shizuku service and authorization in its permission dialog. Open one from Settings → Storage access → Open Shizuku session. If Shizuku cannot create a private staging folder for a replacement, Voyager keeps the original file. For files accessible through ordinary storage, open them in a local session.
 
 See [Architecture and security](docs/ARCHITECTURE.md) for storage, authentication, and file-operation details.
 
