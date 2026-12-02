@@ -1,281 +1,190 @@
 {
   "project_id": 927407,
-  "reviewed_pr_head": "1caf754e1d56812978d532e3a1b98c21a991cc77",
+  "reviewed_pr_head": "d8d831fe7f47cb7b079deb23298ae358d6ee2d99",
   "corrections": [
     {
       "language": "de",
-      "identifier": "archive_entries_renamed",
+      "identifier": "archive_extracted_to_with_note",
+      "source": "Extracted to %1$s · %2$s",
+      "previous": "Entpackt nach %1$s %2$s",
+      "text": "Entpackt nach %1$s · %2$s"
+    },
+    {
+      "language": "de",
+      "identifier": "archive_details_more",
       "source": {
-        "one": "%d item renamed",
-        "other": "%d items renamed"
+        "one": "and %d more",
+        "other": "and %d more"
       },
-      "previous": "%d Datei umbenannt",
-      "text": "%d Element umbenannt",
+      "previous": "und %d weiteres",
+      "text": "und %d mehr",
       "quantity": "one"
     },
     {
       "language": "de",
-      "identifier": "archive_entries_renamed",
+      "identifier": "archive_details_more",
       "source": {
-        "one": "%d item renamed",
-        "other": "%d items renamed"
+        "one": "and %d more",
+        "other": "and %d more"
       },
-      "previous": "%dDateien umbenannt",
-      "text": "%d Elemente umbenannt",
+      "previous": "und %d weitere",
+      "text": "und %d mehr",
       "quantity": "other"
     },
     {
       "language": "de",
-      "identifier": "shizuku_description",
-      "source": "Browse and manage files using Shizuku. Start Shizuku, then allow Voyager when asked. Access depends on Android and the permissions of the Shizuku service.",
-      "previous": "Dateien mit Shizuku durchsuchen und verwalten. Starten Sie Shizuku, danach erlauben Sie Voyager den Zugriff, wenn Sie dazu aufgefordert werden. Zugriff hängt von Android und dem Shizuku Daemon ab.",
-      "text": "Dateien mit Shizuku durchsuchen und verwalten. Starten Sie Shizuku, danach erlauben Sie Voyager den Zugriff, wenn Sie dazu aufgefordert werden. Der Zugriff hängt von Android und den Berechtigungen des Shizuku-Dienstes ab."
+      "identifier": "progress_removing_extracted",
+      "source": "Removing extracted files",
+      "previous": "Entferne entpackte Dateien",
+      "text": "Extrahierte Dateien werden entfernt"
     },
     {
       "language": "de",
-      "identifier": "search_stale_item",
-      "source": "This item changed or is no longer accessible. Search again.",
-      "previous": "Diese Datei hat sich geändert oder ist nicht mehr verfügbar.",
-      "text": "Dieses Element hat sich geändert oder ist nicht mehr zugänglich. Suchen Sie erneut."
+      "identifier": "shizuku_connecting",
+      "source": "Connecting to Shizuku…",
+      "previous": "Verbinde zu Shizuku...",
+      "text": "Verbindung zu Shizuku wird hergestellt…"
     },
     {
       "language": "de",
-      "identifier": "search_file_name",
-      "source": "File name",
-      "previous": "Datei Name",
-      "text": "Dateiname"
+      "identifier": "shizuku_unavailable",
+      "source": "Install and start Shizuku, then try again.",
+      "previous": "Installiere und starte Shizuku und versuche es dann erneut.",
+      "text": "Installieren und starten Sie Shizuku und versuchen Sie es dann erneut."
     },
     {
       "language": "de",
-      "identifier": "shizuku_open",
-      "source": "Open Shizuku session",
-      "previous": "Shizuku Sitzung öffnen",
-      "text": "Shizuku-Sitzung öffnen"
+      "identifier": "search_storage_title",
+      "source": "Search shared storage",
+      "previous": "Durchsuche geteilten Speicher",
+      "text": "Gemeinsamen Speicher durchsuchen"
+    },
+    {
+      "language": "de",
+      "identifier": "search_storage_scope",
+      "source": "Files across accessible mounted shared storage.",
+      "previous": "Dateien in zugänglichen, eingebundenen geteilten Speicherorten.",
+      "text": "Dateien im zugänglichen eingebundenen gemeinsamen Speicher."
+    },
+    {
+      "language": "de",
+      "identifier": "search_permission_required",
+      "source": "Full storage access is required to search shared storage.",
+      "previous": "Voller Speicherzugriff ist erforderlich, um geteilten Speicher zu durchsuchen.",
+      "text": "Zum Durchsuchen des gemeinsamen Speichers ist vollständiger Speicherzugriff erforderlich."
+    },
+    {
+      "language": "de",
+      "identifier": "content_desc_open_location_named",
+      "source": "Open folder for %1$s",
+      "previous": "Geöffneter Ordner für %1$s",
+      "text": "Ordner für %1$s öffnen"
+    },
+    {
+      "language": "de",
+      "identifier": "share_choose_destination",
+      "source": "Choose a folder for shared files (%1$d)",
+      "previous": "Wähle einen Ordner für geteilte Dateien (%1$d)",
+      "text": "Wählen Sie einen Ordner für geteilte Dateien (%1$d)"
+    },
+    {
+      "language": "de",
+      "identifier": "share_receive_failed",
+      "source": "Could not receive shared files. Share files with read access and try again.",
+      "previous": "Konnte geteilte Dateien nicht empfangen. Teile Dateien mit lesendem Zugriff und versuche es erneut.",
+      "text": "Geteilte Dateien konnten nicht empfangen werden. Teilen Sie die Dateien mit Lesezugriff und versuchen Sie es erneut."
+    },
+    {
+      "language": "de",
+      "identifier": "search_storage_items_scope",
+      "source": "Files and folders across accessible mounted shared storage.",
+      "previous": "Dateien und Ordner über zugängliche, eingebundene geteilte Speicherorte.",
+      "text": "Dateien und Ordner im zugänglichen eingebundenen gemeinsamen Speicher."
+    },
+    {
+      "language": "de",
+      "identifier": "search_items_ready",
+      "source": "Enter a file or folder name and choose Search.",
+      "previous": "Gib einen Datei- oder Ordnernamen an und wähle Suchen.",
+      "text": "Geben Sie einen Datei- oder Ordnernamen ein und wählen Sie Suchen."
+    },
+    {
+      "language": "es-ES",
+      "identifier": "progress_reading_archive",
+      "source": "Reading archive",
+      "previous": "Archivo de lectura",
+      "text": "Leyendo el archivo comprimido"
+    },
+    {
+      "language": "es-ES",
+      "identifier": "archive_entries_not_extracted",
+      "source": {
+        "one": "%d item could not be extracted",
+        "other": "%d items could not be extracted"
+      },
+      "previous": "No se pudo extraer el elemento %d",
+      "text": "No se pudo extraer %d elemento",
+      "quantity": "one"
+    },
+    {
+      "language": "es-ES",
+      "identifier": "archive_entries_not_extracted",
+      "source": {
+        "one": "%d item could not be extracted",
+        "other": "%d items could not be extracted"
+      },
+      "previous": "%d elementos no pudieron ser extraídos",
+      "text": "No se pudieron extraer %d elementos",
+      "quantity": "other"
     },
     {
       "language": "ru",
-      "identifier": "operation_move",
-      "source": "move",
-      "previous": "перемещение",
-      "text": "переместить"
+      "identifier": "theme_gruvbox_dark",
+      "source": "Gruvbox Dark",
+      "previous": "Ящик для добычи полезных ископаемых Темный",
+      "text": "Gruvbox (тёмная)"
     },
     {
       "language": "ru",
-      "identifier": "operation_save_connection",
-      "source": "save connection",
-      "previous": "сохранить",
-      "text": "сохранить соединение"
+      "identifier": "theme_gruvbox_light",
+      "source": "Gruvbox Light",
+      "previous": "Грувбокс Лайт",
+      "text": "Gruvbox (светлая)"
     },
     {
       "language": "ru",
-      "identifier": "operation_delete_connection",
-      "source": "delete the connection",
-      "previous": "удалить",
-      "text": "удалить соединение"
+      "identifier": "theme_custom",
+      "source": "Custom",
+      "previous": "Кастом",
+      "text": "Пользовательская"
     },
     {
       "language": "ru",
-      "identifier": "operation_bookmarks",
-      "source": "update bookmarks",
-      "previous": "обновить закладку",
-      "text": "обновить закладки"
+      "identifier": "create_upload_files",
+      "source": "Upload Files",
+      "previous": "Обновления файлов",
+      "text": "Загрузить файлы"
     },
     {
       "language": "ru",
-      "identifier": "operation_connect",
-      "source": "connect",
-      "previous": "соединить",
-      "text": "подключиться"
+      "identifier": "smb_share_supporting",
+      "source": "Leave blank to browse available shares",
+      "previous": "Оставьте поле пустым, чтобы просмотреть доступные акции",
+      "text": "Оставьте поле пустым, чтобы просмотреть доступные общие ресурсы"
     },
     {
       "language": "ru",
-      "identifier": "action_uploaded",
-      "source": "uploaded",
-      "previous": "обновить",
-      "text": "загружено"
+      "identifier": "action_create",
+      "source": "Create",
+      "previous": "Создавать",
+      "text": "Создать"
     },
     {
       "language": "ru",
-      "identifier": "action_moved_to_trash",
-      "source": "moved to Trash",
-      "previous": "переместить в корзину",
-      "text": "перемещено в корзину"
-    },
-    {
-      "language": "ru",
-      "identifier": "action_deleted",
-      "source": "deleted",
-      "previous": "удалить",
-      "text": "удалено"
-    },
-    {
-      "language": "ru",
-      "identifier": "action_pasted",
-      "source": "pasted",
-      "previous": "вставить",
-      "text": "вставлено"
-    },
-    {
-      "language": "ru",
-      "identifier": "error_conflict",
-      "source": "%1$s. Rename or remove it, then try again.",
-      "previous": "%1$s. Переименуйте или удалить его, и попробуйте заново.",
-      "text": "%1$s. Переименуйте или удалите его и попробуйте заново."
-    },
-    {
-      "language": "ru",
-      "identifier": "error_item_unavailable",
-      "source": "The item is no longer available. Refresh the folder and try again.",
-      "previous": "Данный товар больше недоступен. Обновите папку и попробуйте снова.",
-      "text": "Данный элемент больше недоступен. Обновите папку и попробуйте снова."
-    },
-    {
-      "language": "ru",
-      "identifier": "progress_creating_folder",
-      "source": "Creating folder",
-      "previous": "Создать папку",
-      "text": "Создание папки"
-    },
-    {
-      "language": "ru",
-      "identifier": "progress_creating_file",
-      "source": "Creating file",
-      "previous": "Создать файл",
-      "text": "Создание файла"
-    },
-    {
-      "language": "ru",
-      "identifier": "progress_uploading",
-      "source": "Uploading",
-      "previous": "Обновить",
-      "text": "Загрузка"
-    },
-    {
-      "language": "ru",
-      "identifier": "progress_copying",
-      "source": "Copying",
-      "previous": "Копировать",
-      "text": "Копирование"
-    },
-    {
-      "language": "ru",
-      "identifier": "progress_moving",
-      "source": "Moving",
-      "previous": "Движение",
-      "text": "Перемещение"
-    },
-    {
-      "language": "ru",
-      "identifier": "progress_emptying_trash",
-      "source": "Emptying Trash",
-      "previous": "Очистить корзину",
-      "text": "Очистка корзины"
-    },
-    {
-      "language": "ru",
-      "identifier": "trash_direct_local_only",
-      "source": "Trash is available only for direct local storage",
-      "previous": "Мусор доступен только для непосредственного хранения в вашем районе",
-      "text": "Корзина доступна только при прямом доступе к локальному хранилищу"
-    },
-    {
-      "language": "ru",
-      "identifier": "archive_created",
-      "source": "Created %1$s",
-      "previous": "Создать %1$s",
-      "text": "Создан %1$s"
-    },
-    {
-      "language": "ru",
-      "identifier": "archive_extracted_to",
-      "source": "Extracted to %1$s",
-      "previous": "Извлечено в%1$s",
-      "text": "Извлечено в %1$s"
-    },
-    {
-      "language": "ru",
-      "identifier": "archive_extraction_cancelled",
-      "source": "Extraction cancelled",
-      "previous": "Извлечения отменено",
-      "text": "Извлечение отменено"
-    },
-    {
-      "language": "ru",
-      "identifier": "archive_extracted_to_with_note",
-      "source": "Extracted to %1$s · %2$s",
-      "previous": "Извлечено в %1$s %2$s",
-      "text": "Извлечено в %1$s · %2$s"
-    },
-    {
-      "language": "ru",
-      "identifier": "archive_extracted_to_with_notes",
-      "source": "Extracted to %1$s · %2$s · %3$s",
-      "previous": "Извлечено в %1$s %2$s %3$s",
-      "text": "Извлечено в %1$s · %2$s · %3$s"
-    },
-    {
-      "language": "ru",
-      "identifier": "archive_details_renamed",
-      "source": "Renamed, because this location does not tell upper and lower case apart",
-      "previous": "Переименовано, потому что это место не имеет отличать верхний и нижний регистр",
-      "text": "Переименовано, потому что это место не различает верхний и нижний регистр"
-    },
-    {
-      "language": "ru",
-      "identifier": "connection_updated",
-      "source": "Connection updated",
-      "previous": "Сохранение соединено",
-      "text": "Соединение обновлено"
-    },
-    {
-      "language": "ru",
-      "identifier": "theme_frappe",
-      "source": "Frappé",
-      "previous": "Ударил",
-      "text": "Фраппе"
-    },
-    {
-      "language": "ru",
-      "identifier": "action_done",
-      "source": "Done",
-      "previous": "Сделанный",
-      "text": "Готово"
-    },
-    {
-      "language": "ru",
-      "identifier": "action_cut",
-      "source": "Cut",
-      "previous": "Резать",
-      "text": "Вырезать"
-    },
-    {
-      "language": "tr",
-      "identifier": "archive_extracted_to_with_note",
-      "source": "Extracted to %1$s · %2$s",
-      "previous": "%1$s · %2$s adresine çıkarıldı",
-      "text": "%1$s adresine çıkarıldı · %2$s"
-    },
-    {
-      "language": "tr",
-      "identifier": "archive_extracted_to_with_notes",
-      "source": "Extracted to %1$s · %2$s · %3$s",
-      "previous": "%1$s · %2$s · %3$s adresine çıkarıldı",
-      "text": "%1$s adresine çıkarıldı · %2$s · %3$s"
-    },
-    {
-      "language": "tr",
-      "identifier": "view_mode_compact_list",
-      "source": "Compact list",
-      "previous": "Kısa liste",
-      "text": "Kompakt liste"
-    },
-    {
-      "language": "tr",
-      "identifier": "theme_solarized_dark",
-      "source": "Solarized Dark",
-      "previous": "Soluk koyu",
-      "text": "Solarized Koyu"
+      "identifier": "action_save",
+      "source": "Save",
+      "previous": "Создать",
+      "text": "Сохранить"
     }
-  ],
-  "reviewed_export_run": 44454339845
+  ]
 }
