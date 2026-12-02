@@ -42,7 +42,7 @@
     <string name="progress_renaming">Cambiar el nombre</string>
     <string name="progress_compressing">Apresamiento</string>
     <string name="progress_extracting">Extracción</string>
-    <string name="progress_reading_archive">Reading archive</string>
+    <string name="progress_reading_archive">Leyendo el archivo comprimido</string>
     <string name="progress_preparing_archive">Preparando</string>
     <string name="progress_copying">Proceso de copiar</string>
     <string name="progress_moving">Emocionante</string>
@@ -71,23 +71,23 @@
     <string name="archive_extraction_cancelled">Extracción cancelada</string>
     <string name="archive_compression_cancelled">Compresión cancelada</string>
     <string name="archive_extraction_stopped_kept">Extracción detenida (%1$s). Se han conservado los archivos extraídos hasta el momento en %2$s</string>
-    <string name="archive_extracted_to_with_note">Extracted to %1$s · %2$s</string>
+    <string name="archive_extracted_to_with_note">Extraído en %1$s · %2$s</string>
     <string name="archive_extracted_to_with_notes">Extraído a %1$s · %2$s · %3$s</string>
     <plurals name="archive_entries_renamed">
-        <item quantity="one">%d item renamed</item>
-        <item quantity="other">%d items renamed</item>
+        <item quantity="one">%d elemento renombrado</item>
+        <item quantity="other">%d elementos renombrados</item>
     </plurals>
     <plurals name="archive_entries_not_extracted">
-        <item quantity="one">%d item could not be extracted</item>
-        <item quantity="other">%d items could not be extracted</item>
+        <item quantity="one">No se pudo extraer %d elemento</item>
+        <item quantity="other">No se pudieron extraer %d elementos</item>
     </plurals>
     <string name="archive_details">Detalles</string>
     <string name="archive_details_title">Detalles de la extracción</string>
     <string name="archive_details_not_extracted">No extraído</string>
     <string name="archive_details_renamed">Renombrado, ya que esta ubicación no distingue entre mayúsculas y minúsculas</string>
     <plurals name="archive_details_more">
-        <item quantity="one">and %d more</item>
-        <item quantity="other">and %d more</item>
+        <item quantity="one">y %d más</item>
+        <item quantity="other">y %d más</item>
     </plurals>
     <string name="archive_remove_extracted">Eliminar los archivos extraídos</string>
     <string name="progress_removing_extracted">Eliminando los archivos extraídos</string>
@@ -536,24 +536,24 @@
     <string name="search_storage_title">Buscar almacenamiento compartido</string>
     <string name="search_storage_scope">Archivos en almacenamiento compartido montado y accesible.</string>
     <string name="search_file_name">Nombre del archivo</string>
-    <string name="search_ready">Enter a file name and choose Search.</string>
-    <string name="search_results_for">Results for %1$s</string>
-    <string name="search_permission_required">Full storage access is required to search shared storage.</string>
-    <string name="search_stale_file">This file changed or is no longer accessible. Search again.</string>
-    <string name="search_no_matches">No matching files</string>
-    <string name="content_desc_open_location_named">Open folder for %1$s</string>
+    <string name="search_ready">Introduce un nombre de archivo y selecciona Buscar.</string>
+    <string name="search_results_for">Resultados para %1$s</string>
+    <string name="search_permission_required">Se requiere acceso completo al almacenamiento para buscar en el almacenamiento compartido.</string>
+    <string name="search_stale_file">Este archivo ha cambiado o ya no está disponible. Vuelve a buscar.</string>
+    <string name="search_no_matches">No se encontraron archivos coincidentes.</string>
+    <string name="content_desc_open_location_named">Abrir carpeta de %1$s</string>
     <plurals name="search_result_count">
-        <item quantity="one">%d result</item>
-        <item quantity="other">%d results</item>
+        <item quantity="one">%d resultado</item>
+        <item quantity="other">%d resultados</item>
     </plurals>
-    <string name="action_hide">Hide</string>
-    <string name="action_unhide">Unhide</string>
-    <string name="share_choose_destination">Choose a folder for shared files (%1$d)</string>
-    <string name="share_save_here">Save here</string>
-    <string name="share_receive_failed">Could not receive shared files. Share files with read access and try again.</string>
-    <string name="search_storage_items_scope">Files and folders across accessible mounted shared storage.</string>
-    <string name="search_item_name">File or folder name</string>
-    <string name="search_items_ready">Enter a file or folder name and choose Search.</string>
-    <string name="search_stale_item">This item changed or is no longer accessible. Search again.</string>
-    <string name="search_no_matching_items">No matching files or folders</string>
+    <string name="action_hide">Ocultar</string>
+    <string name="action_unhide">Mostrar</string>
+    <string name="share_choose_destination">Selecciona una carpeta para los archivos compartidos (%1$d)</string>
+    <string name="share_save_here">Guardar aquí</string>
+    <string name="share_receive_failed">No se pudieron recibir los archivos compartidos. Comparte los archivos con permiso de lectura e inténtalo de nuevo.</string>
+    <string name="search_storage_items_scope">Archivos y carpetas de todo el almacenamiento compartido montado al que tienes acceso.</string>
+    <string name="search_item_name">Nombre del archivo o carpeta</string>
+    <string name="search_items_ready">Introduce el nombre de un archivo o carpeta y selecciona Buscar.</string>
+    <string name="search_stale_item">Este elemento ha cambiado o ya no está disponible. Vuelve a buscar.</string>
+    <string name="search_no_matching_items">No se encontraron archivos ni carpetas coincidentes.</string>
 </resources>
