@@ -1,0 +1,1 @@
+Explain when Shizuku cannot stage a replacement and keeps the original file. Update German, Spanish, and Russian wording for archives, storage search, and file actions.
