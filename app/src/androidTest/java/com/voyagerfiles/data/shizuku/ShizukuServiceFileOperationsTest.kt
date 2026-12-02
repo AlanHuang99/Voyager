@@ -138,6 +138,33 @@ class ShizukuServiceFileOperationsTest {
         assertTrue("A stale document must not overwrite", provider.saveText(document, "stale").isFailure)
     }
 
+    @Test fun textSaveExplainsUnsupportedSharedStorageAndKeepsOriginal() = session { provider, shell, scratch ->
+        assumeTrue("Requires shell-mode Shizuku", shell.text("id -u").trim() == "2000")
+        val shared = "/storage/emulated/0/Android/${scratch.substringAfterLast('/')}"
+        val file = "$shared/note.txt"
+        shell.execute("mkdir -- '$shared'")
+        try {
+            val stageIdentity = shell.text("mkdir -m 700 -- '$shared/probe' && stat -c '%u:%a' '$shared/probe'").trim()
+            shell.execute("rmdir -- '$shared/probe'")
+            assumeTrue("Requires shared storage that cannot provide a private stage", stageIdentity !in setOf("2000:700", "2000:2700"))
+            shell.execute("printf 'original\\n' > '$file'")
+            val originalBytes = shell.execute("cat '$file'")
+            val originalIdentity = shell.text("stat -c '%d:%i %a %u:%g' '$file'")
+
+            val document = provider.readText(file).getOrThrow()
+            val failure = provider.saveText(document, "replacement").exceptionOrNull()
+            assertArrayEquals(originalBytes, shell.execute("cat '$file'"))
+            assertEquals(originalIdentity, shell.text("stat -c '%d:%i %a %u:%g' '$file'"))
+            assertEquals(listOf("note.txt"), provider.names(shared))
+            assertEquals(
+                "Shizuku could not create a private staging folder here. The original file was kept.",
+                failure?.message,
+            )
+        } finally {
+            shell.execute("rm -rf -- '$shared'")
+        }
+    }
+
     @Test fun aRealClientProcessDeathDiscardsTheStageAndFreesItsSlot() = runBlocking<Unit> {
         enabled()
         val context = ApplicationProvider.getApplicationContext<Context>()

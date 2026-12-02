@@ -164,9 +164,9 @@ internal class ShizukuFileOperations(private val serviceUid: Int) {
             Os.mkdir(parent.child(stageName), MODE_0700)
             stage = openDirectory(parent.child(stageName))
             val stageStat = Os.fstat(stage.fd)
-            if (stageStat.st_uid != serviceUid) throw IOException("Staging folder changed")
-            if (stageStat.st_mode and 0xfff != MODE_0700 && stageStat.st_mode and 0xfff != MODE_2700) {
-                throw IOException("Unsafe staging permissions")
+            val stageMode = stageStat.st_mode and 0xfff
+            if (stageStat.st_uid != serviceUid || (stageMode != MODE_0700 && stageMode != MODE_2700)) {
+                throw IOException("Shizuku could not create a private staging folder here. The original file was kept.")
             }
             payload = PinnedFd.open(stage.child(PAYLOAD), O_WRONLY or O_CREAT or O_EXCL or O_NOFOLLOW, MODE_0600)
             // Owner before mode: chown clears set-id bits.
