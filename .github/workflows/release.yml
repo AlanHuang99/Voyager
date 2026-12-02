@@ -42,12 +42,12 @@ jobs:
 
       - name: Resolve release tag
         id: release
+        env:
+          REQUESTED_RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            tag="${{ inputs.tag }}"
-            git fetch --tags --force
-            git checkout "$tag"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="$REQUESTED_RELEASE_TAG"
           else
             tag="${GITHUB_REF_NAME}"
           fi
@@ -60,6 +60,20 @@ jobs:
               exit 1
               ;;
           esac
+          tag_ref="refs/tags/$tag"
+          if ! git check-ref-format "$tag_ref"; then
+            echo "::error::Invalid release tag."
+            exit 1
+          fi
+
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            git fetch --tags --force
+            if ! git show-ref --verify --quiet "$tag_ref"; then
+              echo "::error::Release tag does not exist."
+              exit 1
+            fi
+            git checkout --detach "$tag_ref"
+          fi
 
           version_name="$(sed -nE 's/[[:space:]]*versionName = "([^"]+)"/\1/p' app/build.gradle.kts | head -n 1)"
           version_code="$(sed -nE 's/[[:space:]]*versionCode = ([0-9]+)/\1/p' app/build.gradle.kts | head -n 1)"
@@ -132,7 +146,9 @@ jobs:
           done
 
       - name: Prepare GitHub Pages release site
-        run: scripts/prepare-github-pages-release.sh "${{ steps.release.outputs.tag }}" app/build/outputs/apk/release public
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: scripts/prepare-github-pages-release.sh "$RELEASE_TAG" app/build/outputs/apk/release public
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v7
