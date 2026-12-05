@@ -81,11 +81,24 @@ class StorageCategoryIndex(
         return scanMatching(volumes, showHidden, hasPermission, includeDirectories = true) { it.name.contains(name, ignoreCase = true) }
     }
 
+    fun scanAll(
+        volumes: List<StorageVolumeInfo>,
+        showHidden: Boolean,
+        includePartialFiles: Boolean = true,
+        hasPermission: () -> Boolean,
+    ): Flow<CategoryIndexState> = scanMatching(volumes, showHidden, hasPermission,
+        includeDirectories = true, excludeTrash = true, sortByName = false,
+        fileSnapshotIntervalNanos = 1_000_000_000L, includePartialFiles = includePartialFiles) { true }
+
     private fun scanMatching(
         volumes: List<StorageVolumeInfo>,
         showHidden: Boolean,
         hasPermission: () -> Boolean,
         includeDirectories: Boolean = false,
+        excludeTrash: Boolean = false,
+        sortByName: Boolean = true,
+        fileSnapshotIntervalNanos: Long = 0,
+        includePartialFiles: Boolean = true,
         accepts: (FileItem) -> Boolean,
     ): Flow<CategoryIndexState> = flow {
         val matches = mutableListOf<FileItem>()
@@ -94,6 +107,8 @@ class StorageCategoryIndex(
         var currentVolume = 0
         var visitedSinceUpdate = 0
         var lastUpdate = System.nanoTime()
+        var lastFileUpdate = lastUpdate
+        var publishedFiles: List<FileItem> = emptyList()
 
         suspend fun checkAccess() {
             currentCoroutineContext().ensureActive()
@@ -102,7 +117,13 @@ class StorageCategoryIndex(
 
         suspend fun publish(status: CategoryScanStatus = CategoryScanStatus.SCANNING) {
             checkAccess()
-            emit(CategoryIndexState(status, matches.toList(), coverage.toList()))
+            val now = System.nanoTime()
+            if (status != CategoryScanStatus.SCANNING ||
+                (includePartialFiles && now - lastFileUpdate >= fileSnapshotIntervalNanos)) {
+                publishedFiles = matches.toList()
+                lastFileUpdate = now
+            }
+            emit(CategoryIndexState(status, publishedFiles, coverage.toList()))
             visitedSinceUpdate = 0
             lastUpdate = System.nanoTime()
         }
@@ -123,6 +144,10 @@ class StorageCategoryIndex(
             if (visitedSinceUpdate >= 256 || System.nanoTime() - lastUpdate >= 250_000_000L) publish()
             try {
                 if (depth > 0 && path in visitedRoots) {
+                    skipped()
+                    return
+                }
+                if (excludeTrash && path.fileName.toString() == ".VoyagerTrash") {
                     skipped()
                     return
                 }
@@ -201,7 +226,7 @@ class StorageCategoryIndex(
                 }
                 publish()
             }
-            matches.sortWith(compareBy<FileItem> { it.name.lowercase() }.thenBy { it.path })
+            if (sortByName) matches.sortWith(compareBy<FileItem> { it.name.lowercase() }.thenBy { it.path })
             publish(when {
                 coverage.isEmpty() -> CategoryScanStatus.UNAVAILABLE
                 coverage.any { it.status != CategoryScanStatus.COMPLETE } -> CategoryScanStatus.PARTIAL

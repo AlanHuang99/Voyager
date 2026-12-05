@@ -1,0 +1,385 @@
+package com.voyagerfiles.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.voyagerfiles.R
+import com.voyagerfiles.app.VoyagerApp
+import com.voyagerfiles.data.analysis.StorageReview
+import com.voyagerfiles.data.index.CategoryScanStatus
+import com.voyagerfiles.data.model.FileItem
+import com.voyagerfiles.ui.components.DeleteChoiceDialog
+import com.voyagerfiles.ui.components.DeleteChoiceDialogModel
+import com.voyagerfiles.ui.components.FileListItem
+import com.voyagerfiles.ui.components.FilePreviewStrip
+import com.voyagerfiles.ui.text.resolve
+import com.voyagerfiles.util.FileUtils
+import com.voyagerfiles.viewmodel.DeleteMode
+import com.voyagerfiles.viewmodel.DuplicateViewModel
+import com.voyagerfiles.viewmodel.FileBrowserViewModel
+import com.voyagerfiles.viewmodel.OperationState
+import com.voyagerfiles.viewmodel.StorageAnalysisViewModel
+import java.io.File
+import java.text.NumberFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StorageAnalysisScreen(
+    browser: FileBrowserViewModel,
+    showHidden: Boolean,
+    hasAllFilesAccess: Boolean,
+    onRequestAllFilesAccess: () -> Unit,
+    onNavigateBack: () -> Unit,
+    onOpenFolder: (String) -> Unit,
+    onNavigateToTrash: () -> Unit = {},
+    analysisViewModel: StorageAnalysisViewModel = (LocalContext.current.applicationContext as VoyagerApp).storageAnalysisViewModel,
+    duplicates: DuplicateViewModel = viewModel(),
+) {
+    val state by analysisViewModel.state.collectAsState()
+    val operationResult by browser.lastOperationResult.collectAsState()
+    val operation by browser.operationState.collectAsState()
+    val message by browser.snackbarMessage.collectAsState()
+    val trash by browser.trashState.collectAsState()
+    val duplicateState by duplicates.state.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val context = LocalContext.current
+    val hapticFeedback = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var section by rememberSaveable { mutableStateOf("overview") }
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var deleteFiles by remember { mutableStateOf(emptyList<FileItem>()) }
+    var showMenu by remember { mutableStateOf(false) }
+    val overviewListState = rememberLazyListState()
+    val reviewListState = rememberLazyListState()
+    val busy = operation is OperationState.Running
+    val refresh = {
+        selected = emptySet()
+        deleteFiles = emptyList()
+        duplicates.clearScan()
+        browser.refreshTrash()
+        analysisViewModel.refresh(showHidden, hasAllFilesAccess)
+    }
+    DisposableEffect(lifecycle, showHidden, hasAllFilesAccess) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    browser.refreshTrash()
+                    analysisViewModel.refresh(showHidden, hasAllFilesAccess, force = false)
+                }
+                Lifecycle.Event.ON_STOP -> duplicates.cancelScan()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !hasAllFilesAccess) {
+            browser.refreshTrash()
+            analysisViewModel.refresh(showHidden, hasAllFilesAccess, force = false)
+        }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            duplicates.cancelScan()
+        }
+    }
+    LaunchedEffect(operationResult) {
+        if (operationResult != null && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+            analysisViewModel.consumeOperationResult(checkNotNull(operationResult))) refresh()
+    }
+    LaunchedEffect(message) {
+        message?.let { snackbar.showSnackbar(it.resolve(context.resources)); browser.clearSnackbar() }
+    }
+    var directoryTotals by remember(state.analysis) { mutableStateOf<List<FileItem>?>(null) }
+    LaunchedEffect(section, state.analysis) {
+        if (section == "directories") {
+            directoryTotals = withContext(Dispatchers.Default) { state.analysis.largestDirectories() }
+        }
+    }
+    val loadingDirectories = section == "directories" && directoryTotals == null
+    val status = state.index.status
+    val ready = status in setOf(CategoryScanStatus.COMPLETE, CategoryScanStatus.PARTIAL, CategoryScanStatus.LIMITED) ||
+        (status == CategoryScanStatus.SCANNING && state.analysis.files.isNotEmpty())
+    LaunchedEffect(status, section, state.analysis.files) {
+        if (section == "duplicates" && ready && status != CategoryScanStatus.SCANNING) {
+            duplicates.scanIndexed(state.analysis.files, analysisViewModel::hasPermission, force = false)
+        }
+    }
+    LaunchedEffect(section) {
+        selected = emptySet()
+        if (section != "overview") reviewListState.scrollToItem(0)
+        if (section != "duplicates") duplicates.cancelScan()
+    }
+    BackHandler(section != "overview" && !duplicateState.removing) { section = "overview" }
+    BackHandler(selected.isNotEmpty()) { selected = emptySet() }
+    if (section == "duplicates" && ready) {
+        DuplicatesScreen("", { section = "overview" }, duplicates,
+            onScan = { duplicates.scanIndexed(state.analysis.files, analysisViewModel::hasPermission) })
+        return
+    }
+    fun validated(files: List<FileItem>, action: () -> Unit) {
+        scope.launch(Dispatchers.Main.immediate) {
+            if (files.isNotEmpty() && files.all { analysisViewModel.validate(it) }) action()
+            else {
+                refresh()
+                snackbar.showSnackbar(context.getString(R.string.category_stale_file))
+            }
+        }
+    }
+    fun open(file: FileItem, containingFolder: Boolean = false) {
+        validated(listOf(file)) {
+            if (file.isDirectory) onOpenFolder(file.path)
+            else if (containingFolder) File(file.path).parent?.let(onOpenFolder)
+            else FileUtils.openFile(context, file).onFailure {
+                scope.launch(Dispatchers.Main.immediate) { snackbar.showSnackbar(context.getString(R.string.browser_file_open_failed)) }
+            }
+        }
+    }
+    fun toggle(file: FileItem) {
+        if (shouldPerformSelectionHaptic(selected, file.path)) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        selected = if (file.path in selected) selected - file.path else selected + file.path
+    }
+    fun remove(mode: DeleteMode) {
+        val files = deleteFiles
+        deleteFiles = emptyList()
+        validated(files) { browser.deletePaths(files.map { it.path }, mode, localFiles = true) }
+    }
+    val review = StorageReview.entries.firstOrNull { it.name == section }
+    val title = when (section) {
+        "files" -> R.string.analysis_largest_files
+        "directories" -> R.string.analysis_largest_directories
+        else -> review?.labelRes ?: R.string.analysis_title
+    }
+    val files = when (section) {
+        "files" -> state.analysis.largeFiles
+        "directories" -> directoryTotals.orEmpty()
+        else -> review?.let { state.analysis.reviews[it].orEmpty() }.orEmpty()
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(if (selected.isEmpty()) stringResource(title)
+                        else pluralStringResource(R.plurals.items_selected, selected.size, selected.size))
+                },
+                navigationIcon = {
+                    IconButton(onClick = {
+                        if (selected.isNotEmpty()) selected = emptySet()
+                        else if (section == "overview") onNavigateBack()
+                        else section = "overview"
+                    }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.content_desc_back)) }
+                },
+                actions = {
+                    if (section != "overview") {
+                        IconButton(enabled = !busy && files.isNotEmpty(), onClick = { selected = files.mapTo(mutableSetOf()) { it.path } }) {
+                            Icon(Icons.Filled.SelectAll, stringResource(R.string.action_select_all_visible))
+                        }
+                    }
+                    if (selected.isNotEmpty()) {
+                        IconButton(enabled = !busy, onClick = { deleteFiles = files.filter { it.path in selected } }) {
+                            Icon(Icons.Filled.Delete, stringResource(R.string.action_delete))
+                        }
+                    } else {
+                        IconButton(onClick = refresh) { Icon(Icons.Filled.Refresh, stringResource(R.string.content_desc_refresh)) }
+                        if (section == "overview") {
+                            IconButton(onClick = { showMenu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.content_desc_more)) }
+                            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.analysis_largest_directories)) },
+                                    enabled = ready, onClick = { section = "directories"; showMenu = false })
+                            }
+                        }
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding).testTag("storage-analysis-results"),
+            state = if (section == "overview") overviewListState else reviewListState,
+        ) {
+            if (status == CategoryScanStatus.SCANNING || busy || loadingDirectories) {
+                item(key = "loading") {
+                    Column(Modifier.fillMaxWidth()) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (status == CategoryScanStatus.SCANNING) {
+                            Text(stringResource(R.string.analysis_calculating, state.index.coverage.sumOf { it.filesExamined }),
+                                Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (status in setOf(CategoryScanStatus.DENIED, CategoryScanStatus.FAILED, CategoryScanStatus.CANCELLED, CategoryScanStatus.UNAVAILABLE)) {
+                item(key = "error") {
+                    Column(Modifier.padding(24.dp)) {
+                        Text(stringResource(status.labelRes))
+                        TextButton(onClick = if (status == CategoryScanStatus.DENIED) onRequestAllFilesAccess else refresh) {
+                            Text(stringResource(if (status == CategoryScanStatus.DENIED) R.string.permission_grant_full_access else R.string.content_desc_refresh))
+                        }
+                    }
+                }
+            }
+            if (section == "overview") {
+                items(state.volumes, key = { "volume:${it.volume.path}" }) { volume ->
+                    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(volume.volume.description, style = MaterialTheme.typography.titleLarge)
+                        if (volume.storage.total > 0) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(stringResource(R.string.analysis_percent_used, NumberFormat.getPercentInstance().format(volume.storage.usedPercentage)),
+                                    style = MaterialTheme.typography.headlineLarge)
+                                Text(stringResource(R.string.analysis_usage, FileItem.formatFileSize(volume.storage.used), FileItem.formatFileSize(volume.storage.total)),
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            LinearProgressIndicator(progress = { volume.storage.usedPercentage.coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(18.dp))
+                        } else Text(stringResource(R.string.storage_unavailable))
+                    }
+                }
+                if (ready) {
+                    item(key = "actions") {
+                        Column(Modifier.testTag("storage-analysis-ready")) {
+                            HorizontalDivider(Modifier.padding(horizontal = 24.dp))
+                            StorageAction(Icons.AutoMirrored.Filled.InsertDriveFile, stringResource(R.string.analysis_largest_files),
+                                FileItem.formatFileSize(state.analysis.largeFiles.sumOf { it.size })) { section = "files" }
+                            StorageAction(Icons.Filled.ContentCopy, stringResource(R.string.analysis_duplicates),
+                                duplicateState.result?.let { scan -> FileItem.formatFileSize(scan.groups.sumOf { it.files.first().size * (it.files.size - 1) }) }) {
+                                section = "duplicates"
+                            }
+                            StorageAction(Icons.Filled.DeleteOutline, stringResource(R.string.home_trash),
+                                if (trash.isLoading || trash.error != null) null else pluralStringResource(R.plurals.items_count, trash.entries.size, trash.entries.size), onNavigateToTrash)
+                        }
+                    }
+                    items(StorageReview.entries, key = { it.name }) { category ->
+                        val entries = state.analysis.reviews[category].orEmpty()
+                        if (entries.isNotEmpty()) {
+                            StorageReviewCard(stringResource(category.labelRes), entries,
+                                onOpen = { open(it) }, onReview = { section = category.name })
+                        }
+                    }
+                    if (state.analysis.files.isEmpty()) item(key = "empty") {
+                        Text(stringResource(R.string.analysis_empty), Modifier.padding(24.dp))
+                    }
+                    if (status == CategoryScanStatus.LIMITED || state.index.coverage.any { it.inaccessibleEntries > 0 }) {
+                        item(key = "incomplete") {
+                            Text(stringResource(R.string.analysis_incomplete), Modifier.padding(24.dp), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            } else if (ready) {
+                if (files.isEmpty() && !loadingDirectories) item(key = "empty") {
+                    Text(stringResource(R.string.analysis_empty), Modifier.padding(24.dp))
+                }
+                items(files, key = { it.path }) { file ->
+                    Column {
+                        FileListItem(file, file.path in selected, selected.isNotEmpty(),
+                            onClick = { if (selected.isNotEmpty()) toggle(file) else open(file) },
+                            onLongClick = { toggle(file) },
+                            trailingContent = if (selected.isEmpty()) {
+                                {
+                                    IconButton(onClick = { open(file, true) }) {
+                                        Icon(Icons.Filled.FolderOpen, stringResource(R.string.content_desc_open_location_named, file.path))
+                                    }
+                                }
+                            } else null,
+                        )
+                        if (file.isDirectory) Text(file.formattedSize, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge)
+                        HorizontalDivider(Modifier.padding(start = 72.dp, end = 16.dp))
+                    }
+                }
+            }
+        }
+    }
+    if (deleteFiles.isNotEmpty()) {
+        DeleteChoiceDialog(DeleteChoiceDialogModel.local(deleteFiles.size, deleteFiles.first().name),
+            onDismiss = { deleteFiles = emptyList() },
+            onMoveToTrash = { remove(DeleteMode.TRASH) }, onDeletePermanently = { remove(DeleteMode.PERMANENT) })
+    }
+}
+
+@Composable
+private fun StorageAction(icon: ImageVector, title: String, value: String? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp))
+        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        value?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun StorageReviewCard(title: String, files: List<FileItem>, onOpen: (FileItem) -> Unit, onReview: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp).testTag("storage-review:$title"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(FileItem.formatFileSize(files.sumOf { it.size }), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+        }
+        FilePreviewStrip(files, onOpen)
+        Button(onClick = onReview, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text(stringResource(R.string.analysis_review_files))
+        }
+    }
+}

@@ -153,6 +153,44 @@ class StorageCategoryIndexTest {
         assertTrue(states.last().files.size < 2_000)
     }
 
+    @Test fun analysisProgressCanOmitFilesButFinalAndLimitedSnapshotsStayComplete() = runBlocking {
+        val root = temporary.newFolder("analysis")
+        repeat(600) { write(root, "$it.jpg") }
+        val roots = listOf(volume(root))
+        val states = index.scanAll(roots, false, includePartialFiles = false) { true }.toList()
+        assertTrue(states.filter { it.status == CategoryScanStatus.SCANNING }.all { it.files.isEmpty() })
+        assertTrue(states.any { it.status == CategoryScanStatus.SCANNING && it.coverage.sumOf { v -> v.filesExamined } > 0 })
+        assertEquals(600, states.last().files.size)
+        assertEquals(CategoryScanStatus.COMPLETE, states.last().status)
+        val limited = StorageCategoryIndex(maxResults = 300)
+            .scanAll(roots, false, includePartialFiles = false) { true }.last()
+        assertEquals(CategoryScanStatus.LIMITED, limited.status)
+        assertEquals(300, limited.files.size)
+        var reads = 0
+        val denied = StorageCategoryIndex(canRead = { ++reads; true })
+            .scanAll(roots, false, includePartialFiles = false) { reads < 300 }.toList()
+        assertEquals(CategoryScanStatus.DENIED, denied.last().status)
+        assertTrue(denied.last().files.isEmpty())
+    }
+
+    @Test fun publishedCategorySnapshotsStayStableAndFinalOrderingIsUnchanged() = runBlocking {
+        val root = temporary.newFolder("ordered")
+        repeat(600) { write(root, "${600 - it}.jpg") }
+        var firstSize = 0
+        var first: List<com.voyagerfiles.data.model.FileItem> = emptyList()
+        var final: List<com.voyagerfiles.data.model.FileItem> = emptyList()
+        index.scan(StorageCategory.IMAGES, listOf(volume(root)), false) { true }.collect {
+            if (first.isEmpty() && it.files.isNotEmpty()) {
+                first = it.files
+                firstSize = first.size
+            }
+            final = it.files
+        }
+        assertTrue(firstSize < final.size)
+        assertEquals(firstSize, first.size)
+        assertEquals(final.map { it.name }.sortedBy { it.lowercase() }, final.map { it.name })
+    }
+
     private fun volume(folder: File) = StorageVolumeInfo(folder.name, folder.path, false, true, StorageVolumeInfo.STATE_MOUNTED)
 
     private fun write(root: File, path: String): File = root.resolve(path).also {

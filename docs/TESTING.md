@@ -42,6 +42,10 @@ ANDROID_SERIAL=DEVICE ./gradlew connectedDebugAndroidTest -Pandroid.testInstrume
 
 Use the forced-RTL commands and cleanup procedure in [TRANSLATING.md](TRANSLATING.md) for visual review. Always restore `debug.force_rtl` to `0` and restart the debug app after testing.
 
+## Storage analysis
+
+`StorageAnalysisTest` verifies cached directory totals, snapshot invalidation, review groups, age boundaries and the large-file threshold. `IndexedDuplicatesTest` checks single-traversal reuse, matching-size-only hashing, stale entries, links, Trash and cancellation. `StorageAnalysisSelectionTest` records haptic feedback when entering review selection and verifies later toggles stay quiet. `StorageAnalysisNavigationTest` exercises Home card visibility and navigation, large files, folder navigation and Back, confirmed duplicate deletion, archive review/removal and refresh with disposable shared files. Run it with `DuplicatesScreenTest` and `StorageCategoryIndexAndroidTest` on an emulator with `MANAGE_EXTERNAL_STORAGE` allowed for the debug package. Grant notification permission on Android 13+ before UI tests so the existing transfer prompt does not interrupt assertions. The existing `HomeLayoutSettingsTest` also checks each card’s toggle, persistence, ordering and reset. Actual removable-volume behavior requires SD/USB hardware.
+
 ## Quick Access sorting and hidden files
 
 Run the sorting, visibility-name, and row-menu JVM checks with:
