@@ -1,8 +1,6 @@
 package com.voyagerfiles.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +11,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import com.voyagerfiles.ui.components.FileListItem
+import com.voyagerfiles.util.FileUtils
+import java.util.Date
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,8 +49,15 @@ import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DuplicatesScreen(path: String, onNavigateBack: () -> Unit, viewModel: DuplicateViewModel = viewModel()) {
+fun DuplicatesScreen(
+    path: String,
+    onNavigateBack: () -> Unit,
+    viewModel: DuplicateViewModel = viewModel(),
+    onScan: (() -> Unit)? = null,
+) {
     val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
+    var openError by remember { mutableStateOf(false) }
     val excludedKeywords by viewModel.excludedDirectoryKeywords.collectAsState()
     var confirmRemoval by remember { mutableStateOf(false) }
     var showExclusions by rememberSaveable { mutableStateOf(false) }
@@ -60,9 +70,9 @@ fun DuplicatesScreen(path: String, onNavigateBack: () -> Unit, viewModel: Duplic
             }
         })
     }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("duplicate-results").padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                Text(path, style = MaterialTheme.typography.bodySmall)
+                if (path.isNotBlank()) Text(path, style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.duplicates_description))
                 TextButton(onClick = {
                     exclusionText = excludedKeywords.sorted().joinToString(", ")
@@ -71,7 +81,7 @@ fun DuplicatesScreen(path: String, onNavigateBack: () -> Unit, viewModel: Duplic
                     Text(stringResource(R.string.duplicates_exclude_folders))
                 }
                 Row {
-                    TextButton(onClick = { viewModel.scan(path) }, enabled = !state.scanning && !state.removing) {
+                    TextButton(onClick = { (onScan ?: { viewModel.scan(path) })() }, enabled = !state.scanning && !state.removing) {
                         Text(stringResource(R.string.duplicates_scan))
                     }
                     if (state.scanning) TextButton(onClick = viewModel::cancelScan) { Text(stringResource(R.string.action_cancel)) }
@@ -85,6 +95,7 @@ fun DuplicatesScreen(path: String, onNavigateBack: () -> Unit, viewModel: Duplic
                     if (state.scanning) Text(stringResource(R.string.duplicates_examined, state.progress.examined))
                 }
                 state.message?.let { Text(it.asString()) }
+                if (openError) Text(stringResource(R.string.browser_file_open_failed))
             }
             state.result?.let { scan ->
                 item {
@@ -99,12 +110,16 @@ fun DuplicatesScreen(path: String, onNavigateBack: () -> Unit, viewModel: Duplic
                         Text(stringResource(R.string.duplicates_group, group.files.size, FileItem.formatFileSize(group.files.first().size)), style = MaterialTheme.typography.titleSmall)
                     }
                     items(group.files, key = { it.path }) { file ->
-                        Row(Modifier.fillMaxWidth().toggleable(value = file.path in state.selected, enabled = !state.removing, role = Role.Checkbox) { viewModel.toggle(file.path) }.padding(vertical = 4.dp)) {
-                            Checkbox(checked = file.path in state.selected, onCheckedChange = null)
-                            Column {
-                                Text(File(file.path).name)
-                                Text(file.path, style = MaterialTheme.typography.bodySmall)
-                            }
+                        val item = FileItem(File(file.path).name, file.path, false, file.size, Date(file.modified.toMillis()))
+                        Column {
+                            FileListItem(item, file.path in state.selected, true,
+                                onClick = { viewModel.toggle(file.path) }, onLongClick = { viewModel.toggle(file.path) },
+                                trailingContent = {
+                                    IconButton(enabled = !state.removing && !state.scanning, onClick = {
+                                        openError = FileUtils.openFile(context, item).isFailure
+                                    }) { Icon(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.analysis_inspect_file, item.name)) }
+                                })
+                            Text(file.path, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

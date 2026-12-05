@@ -36,6 +36,8 @@ import com.voyagerfiles.R
 import com.voyagerfiles.util.FolderShortcuts
 import com.voyagerfiles.util.IncomingShare
 import android.widget.Toast
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 class MainActivity : ComponentActivity() {
 
@@ -153,9 +155,13 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         hasStoragePermission.value = checkStoragePermission()
         viewModel.onAppForegrounded(SystemClock.elapsedRealtime())
+        (application as VoyagerApp).storageAnalysisViewModel.start(
+            viewModel.browseState.map { it.showHidden }.distinctUntilChanged(),
+        )
     }
 
     override fun onStop() {
+        (application as VoyagerApp).storageAnalysisViewModel.stop()
         viewModel.onAppBackgrounded(SystemClock.elapsedRealtime())
         super.onStop()
     }

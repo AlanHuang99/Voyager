@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="analysis_title">Manage storage</string>
+    <string name="analysis_largest_files">Large files</string>
+    <string name="analysis_largest_directories">Largest folders</string>
+    <string name="analysis_inspect_file">Open %1$s</string>
+    <string name="analysis_empty">No files</string>
     <string name="unknown_error">Error desconocido</string>
     <string name="operation_failed">No se pudo %1$s: %2$s</string>
     <string name="operation_download">descargar</string>
@@ -556,4 +561,14 @@
     <string name="search_items_ready">Introduce el nombre de un archivo o carpeta y selecciona Buscar.</string>
     <string name="search_stale_item">Este elemento ha cambiado o ya no está disponible. Vuelve a buscar.</string>
     <string name="search_no_matching_items">No se encontraron archivos ni carpetas coincidentes.</string>
+    <string name="analysis_duplicates">Duplicate files</string>
+    <string name="analysis_percent_used">%1$s used</string>
+    <string name="analysis_usage">%1$s / %2$s</string>
+    <string name="analysis_old_media">Old media files</string>
+    <string name="analysis_archives">Compressed files</string>
+    <string name="analysis_installers">Installation files</string>
+    <string name="analysis_old_downloads">Old downloads</string>
+    <string name="analysis_review_files">Review files</string>
+    <string name="analysis_incomplete">Some files could not be scanned</string>
+    <string name="analysis_calculating">Calculating… %1$d files</string>
 </resources>

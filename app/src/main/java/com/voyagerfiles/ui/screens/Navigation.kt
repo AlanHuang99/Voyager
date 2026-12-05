@@ -58,6 +58,7 @@ sealed class Screen(val route: String) {
     }
     data object Search : Screen("search")
     data object Connections : Screen("connections")
+    data object Analysis : Screen("analysis")
     data object Trash : Screen("trash")
     data object Settings : Screen("settings")
 }
@@ -155,6 +156,7 @@ fun AppNavigation(
                     },
                     hasAllFilesAccess = hasAllFilesAccess,
                     onRequestAllFilesAccess = onRequestAllFilesAccess,
+                    onNavigateToAnalysis = { navController.navigate(Screen.Analysis.route) },
                     onNavigateToCategory = { navController.navigate(Screen.Category.createRoute(it)) },
                     onNavigateToSearch = { navController.navigate(Screen.Search.route) },
                 )
@@ -167,8 +169,12 @@ fun AppNavigation(
                 BrowserScreen(
                     viewModel = viewModel,
                     onNavigateBack = {
-                        if (navController.previousBackStackEntry?.destination?.route == Screen.Search.route) navController.popBackStack()
-                        else navController.navigateHome()
+                        val previousRoute = navController.previousBackStackEntry?.destination?.route
+                        if (previousRoute != null && previousRoute != Screen.Home.route) {
+                            navController.popBackStack()
+                        } else {
+                            navController.navigateHome()
+                        }
                     },
                     onFindDuplicates = { path -> navController.navigate(Screen.Duplicates.createRoute(path)) },
                     hasAllFilesAccess = hasAllFilesAccess,
@@ -240,6 +246,22 @@ fun AppNavigation(
                 TrashScreen(
                     viewModel = viewModel,
                     onNavigateBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(Screen.Analysis.route) {
+                val browseState by viewModel.browseState.collectAsState()
+                StorageAnalysisScreen(
+                    browser = viewModel,
+                    onNavigateToTrash = { navController.navigate(Screen.Trash.route) },
+                    showHidden = browseState.showHidden,
+                    hasAllFilesAccess = hasAllFilesAccess,
+                    onRequestAllFilesAccess = onRequestAllFilesAccess,
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenFolder = { path ->
+                        viewModel.openLocalRoot(path)
+                        navController.navigate(Screen.Browser.createRoute(path))
+                    },
                 )
             }
 

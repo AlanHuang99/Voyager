@@ -713,21 +713,23 @@ class FileBrowserViewModel @JvmOverloads constructor(
         paths: List<String>,
         mode: DeleteMode? = null,
         clearSelectionAfter: Boolean = false,
+        localFiles: Boolean = false,
     ) {
         val state = _browseState.value
+        val source = if (localFiles) FileSource.LOCAL else state.source
         val selectedPaths = paths.toList()
         if (selectedPaths.isEmpty()) return
-        val resolvedMode = mode ?: if (state.source == FileSource.LOCAL && useTrash.value) {
+        val resolvedMode = mode ?: if (source == FileSource.LOCAL && useTrash.value) {
             DeleteMode.TRASH
         } else {
             DeleteMode.PERMANENT
         }
-        if (resolvedMode == DeleteMode.TRASH && state.source != FileSource.LOCAL) {
+        if (resolvedMode == DeleteMode.TRASH && source != FileSource.LOCAL) {
             showSnackbar(UiText.Resource(R.string.trash_direct_local_only))
             return
         }
         val moveToTrash = resolvedMode == DeleteMode.TRASH
-        val provider = fileProvider
+        val provider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
         launchOperation(
             if (moveToTrash) R.string.progress_moving_to_trash else R.string.progress_deleting,
             if (moveToTrash) R.string.operation_trash else R.string.operation_delete,
@@ -957,18 +959,18 @@ class FileBrowserViewModel @JvmOverloads constructor(
         return true
     }
 
-    fun copyToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true) {
+    fun copyToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true, localFiles: Boolean = false) {
         _clipboardPaths.value = paths
         _clipboardOperation.value = ClipboardOperation.COPY
-        clipboardProvider = fileProvider
+        clipboardProvider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
         if (clearSelectionAfter) clearSelection()
         showSnackbar(UiText.Plural(R.plurals.items_copied, paths.size, listOf(paths.size)))
     }
 
-    fun cutToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true) {
+    fun cutToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true, localFiles: Boolean = false) {
         _clipboardPaths.value = paths
         _clipboardOperation.value = ClipboardOperation.CUT
-        clipboardProvider = fileProvider
+        clipboardProvider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
         if (clearSelectionAfter) clearSelection()
         showSnackbar(UiText.Plural(R.plurals.items_cut, paths.size, listOf(paths.size)))
     }

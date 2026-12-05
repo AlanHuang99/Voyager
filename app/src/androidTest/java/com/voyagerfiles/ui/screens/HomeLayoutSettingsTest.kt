@@ -61,15 +61,18 @@ class HomeLayoutSettingsTest {
         composeTestRule.onNodeWithContentDescription("Move Storage up")
             .performScrollTo()
             .assertIsNotEnabled()
-        composeTestRule.onNodeWithContentDescription("Show Quick access on Home")
-            .performScrollTo()
-            .assertIsOn()
-            .performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
-            HomeSection.QUICK_ACCESS in (viewModel.homeLayout.value?.hiddenSections ?: emptySet())
+        HomeSection.entries.forEach { section ->
+            val label = application.getString(section.labelRes)
+            composeTestRule.onNodeWithContentDescription("Show $label on Home")
+                .performScrollTo()
+                .assertIsOn()
+                .performClick()
+            composeTestRule.waitUntil(timeoutMillis = 10_000) {
+                section in (viewModel.homeLayout.value?.hiddenSections ?: emptySet())
+            }
+            composeTestRule.onNodeWithContentDescription("Show $label on Home")
+                .assertIsOff()
         }
-        composeTestRule.onNodeWithContentDescription("Show Quick access on Home")
-            .assertIsOff()
         composeTestRule.onNodeWithContentDescription("Move Folders up")
             .performScrollTo()
             .assertIsEnabled()
@@ -82,7 +85,7 @@ class HomeLayoutSettingsTest {
         val restoredViewModel = FileBrowserViewModel(application)
         composeTestRule.waitUntil(timeoutMillis = 10_000) {
             val restored = restoredViewModel.homeLayout.value ?: return@waitUntil false
-            HomeSection.QUICK_ACCESS in restored.hiddenSections &&
+            restored.hiddenSections == HomeSection.entries.toSet() &&
                 restored.sectionOrder.indexOf(HomeSection.FOLDERS) <
                 restored.sectionOrder.indexOf(HomeSection.BOOKMARKS)
         }

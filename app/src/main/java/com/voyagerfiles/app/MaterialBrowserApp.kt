@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import com.voyagerfiles.viewmodel.StorageAnalysisViewModel
 import com.voyagerfiles.viewmodel.FileBrowserViewModel
 import com.voyagerfiles.viewmodel.TransferOperationController
 
@@ -15,6 +16,8 @@ class VoyagerApp : Application(), ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
     val browserViewModel: FileBrowserViewModel
         get() = ViewModelProvider(this, ViewModelProvider.AndroidViewModelFactory.getInstance(this))[FileBrowserViewModel::class.java]
+    val storageAnalysisViewModel: StorageAnalysisViewModel
+        get() = ViewModelProvider(this, ViewModelProvider.AndroidViewModelFactory.getInstance(this))[StorageAnalysisViewModel::class.java]
     val transfers by lazy {
         TransferOperationController(startForeground = { readUris ->
             val intent = Intent(this, TransferService::class.java)

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.AlertDialog
@@ -90,6 +91,7 @@ fun HomeScreen(
     onOpenSafTree: (Uri) -> Unit,
     hasAllFilesAccess: Boolean,
     onRequestAllFilesAccess: () -> Unit,
+    onNavigateToAnalysis: () -> Unit = {},
     onNavigateToCategory: (StorageCategory) -> Unit = {},
     onNavigateToSearch: () -> Unit = {},
 ) {
@@ -247,6 +249,17 @@ fun HomeScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    HomeSection.STORAGE_ANALYSIS -> {
+                        item(key = "storage-analysis") {
+                            QuickAccessCard(
+                                icon = Icons.Filled.Storage,
+                                label = stringResource(R.string.analysis_title),
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = onNavigateToAnalysis,
+                            )
                         }
                     }
 

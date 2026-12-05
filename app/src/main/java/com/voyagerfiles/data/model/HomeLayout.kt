@@ -5,6 +5,7 @@ import com.voyagerfiles.R
 
 enum class HomeSection(@StringRes val labelRes: Int) {
     STORAGE(R.string.home_storage),
+    STORAGE_ANALYSIS(R.string.analysis_title),
     ACTIVE_SESSIONS(R.string.home_active_sessions),
     QUICK_ACCESS(R.string.home_quick_access),
     REMOTE_CONNECTIONS(R.string.home_remote_connections),
