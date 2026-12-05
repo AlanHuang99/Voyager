@@ -7,6 +7,7 @@ enum class HomeSection(@StringRes val labelRes: Int) {
     STORAGE(R.string.home_storage),
     ACTIVE_SESSIONS(R.string.home_active_sessions),
     QUICK_ACCESS(R.string.home_quick_access),
+    RECENT_FILES(R.string.recents_title),
     REMOTE_CONNECTIONS(R.string.home_remote_connections),
     BOOKMARKS(R.string.home_bookmarks),
     FOLDERS(R.string.home_folders),

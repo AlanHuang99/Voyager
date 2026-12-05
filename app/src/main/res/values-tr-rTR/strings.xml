@@ -150,6 +150,13 @@
     <string name="filter_documents">Belgeler</string>
     <string name="filter_archives">Archives</string>
     <string name="filter_apps">Apps</string>
+    <string name="recents_title">Recent files</string>
+    <string name="recents_empty">No recent files</string>
+    <string name="recents_today">Today</string>
+    <string name="recents_yesterday">Yesterday</string>
+    <string name="recents_this_week">This week</string>
+    <string name="recents_older">Older</string>
+    <string name="recents_search">Search recent files</string>
     <string name="home_storage">Storage</string>
     <string name="home_active_sessions">Active sessions</string>
     <string name="home_quick_access">Quick access</string>

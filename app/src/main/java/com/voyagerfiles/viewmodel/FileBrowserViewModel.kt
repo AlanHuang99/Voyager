@@ -713,21 +713,23 @@ class FileBrowserViewModel @JvmOverloads constructor(
         paths: List<String>,
         mode: DeleteMode? = null,
         clearSelectionAfter: Boolean = false,
+        localFiles: Boolean = false,
     ) {
         val state = _browseState.value
+        val source = if (localFiles) FileSource.LOCAL else state.source
         val selectedPaths = paths.toList()
         if (selectedPaths.isEmpty()) return
-        val resolvedMode = mode ?: if (state.source == FileSource.LOCAL && useTrash.value) {
+        val resolvedMode = mode ?: if (source == FileSource.LOCAL && useTrash.value) {
             DeleteMode.TRASH
         } else {
             DeleteMode.PERMANENT
         }
-        if (resolvedMode == DeleteMode.TRASH && state.source != FileSource.LOCAL) {
+        if (resolvedMode == DeleteMode.TRASH && source != FileSource.LOCAL) {
             showSnackbar(UiText.Resource(R.string.trash_direct_local_only))
             return
         }
         val moveToTrash = resolvedMode == DeleteMode.TRASH
-        val provider = fileProvider
+        val provider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
         launchOperation(
             if (moveToTrash) R.string.progress_moving_to_trash else R.string.progress_deleting,
             if (moveToTrash) R.string.operation_trash else R.string.operation_delete,
@@ -766,9 +768,9 @@ class FileBrowserViewModel @JvmOverloads constructor(
         }
     }
 
-    fun rename(oldPath: String, newName: String) {
+    fun rename(oldPath: String, newName: String, localFiles: Boolean = false) {
         val validatedName = validFileNameOrNotify(newName) ?: return
-        renameFile(oldPath, validatedName)
+        renameFile(oldPath, validatedName, if (localFiles) FileProviderFactory.createLocal() else fileProvider)
     }
 
     fun toggleHidden(path: String) {
@@ -778,8 +780,7 @@ class FileBrowserViewModel @JvmOverloads constructor(
         renameFile(path, target)
     }
 
-    private fun renameFile(oldPath: String, validatedName: String) {
-        val provider = fileProvider
+    private fun renameFile(oldPath: String, validatedName: String, provider: FileProvider = fileProvider) {
         launchOperation(R.string.progress_renaming, R.string.operation_rename) {
             provider.rename(oldPath, validatedName).fold(
                 onSuccess = {
@@ -802,6 +803,7 @@ class FileBrowserViewModel @JvmOverloads constructor(
         paths: List<String>,
         archiveName: String,
         clearSelectionAfter: Boolean = false,
+        localItems: List<FileItem>? = null,
     ) {
         val validatedName = validFileNameOrNotify(archiveName) ?: return
         if ('\\' in validatedName) {
@@ -814,10 +816,10 @@ class FileBrowserViewModel @JvmOverloads constructor(
         }
         val state = _browseState.value
         val targetPaths = paths.toSet()
-        val selectedItems = state.files.filter { it.path in targetPaths }
+        val selectedItems = localItems ?: state.files.filter { it.path in targetPaths }
         if (selectedItems.isEmpty()) return
-        val provider = fileProvider
-        val destinationDirectory = state.currentPath
+        val provider = if (localItems != null) FileProviderFactory.createLocal() else fileProvider
+        val destinationDirectory = if (localItems != null) File(selectedItems.first().path).parent ?: return else state.currentPath
         val publishProgress = archiveProgressPublisher(R.string.progress_compressing)
 
         launchOperation(
@@ -879,12 +881,16 @@ class FileBrowserViewModel @JvmOverloads constructor(
         )
     }
 
+    fun extractLocalArchive(file: FileItem) {
+        launchArchiveExtraction(file, File(file.path).parent ?: return, false, FileProviderFactory.createLocal())
+    }
+
     private fun launchArchiveExtraction(
         archive: FileItem,
         destinationDirectory: String,
         clearSelectionAfter: Boolean,
+        provider: FileProvider = fileProvider,
     ) {
-        val provider = fileProvider
         val publishProgress = archiveProgressPublisher(R.string.progress_extracting)
         var report: ArchiveExtractionReport? = null
 
@@ -957,18 +963,18 @@ class FileBrowserViewModel @JvmOverloads constructor(
         return true
     }
 
-    fun copyToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true) {
+    fun copyToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true, localFiles: Boolean = false) {
         _clipboardPaths.value = paths
         _clipboardOperation.value = ClipboardOperation.COPY
-        clipboardProvider = fileProvider
+        clipboardProvider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
         if (clearSelectionAfter) clearSelection()
         showSnackbar(UiText.Plural(R.plurals.items_copied, paths.size, listOf(paths.size)))
     }
 
-    fun cutToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true) {
+    fun cutToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true, localFiles: Boolean = false) {
         _clipboardPaths.value = paths
         _clipboardOperation.value = ClipboardOperation.CUT
-        clipboardProvider = fileProvider
+        clipboardProvider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
         if (clearSelectionAfter) clearSelection()
         showSnackbar(UiText.Plural(R.plurals.items_cut, paths.size, listOf(paths.size)))
     }
