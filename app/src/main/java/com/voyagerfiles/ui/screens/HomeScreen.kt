@@ -92,6 +92,8 @@ fun HomeScreen(
     onRequestAllFilesAccess: () -> Unit,
     onNavigateToCategory: (StorageCategory) -> Unit = {},
     onNavigateToSearch: () -> Unit = {},
+    onNavigateToRecents: () -> Unit = {},
+    onSelectRecentFile: (String) -> Unit = {},
 ) {
     val bookmarks by viewModel.bookmarks.collectAsState()
     val dismissedTranslationNotices by viewModel.dismissedTranslationNotices.collectAsState()
@@ -301,6 +303,18 @@ fun HomeScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    HomeSection.RECENT_FILES -> {
+                        item(key = "recent-files") {
+                            val browseState by viewModel.browseState.collectAsState()
+                            RecentFilesHomeCard(
+                                showHidden = browseState.showHidden,
+                                hasAllFilesAccess = hasAllFilesAccess,
+                                onNavigate = onNavigateToRecents,
+                                onSelectFile = { onSelectRecentFile(it.path) },
+                            )
                         }
                     }
 

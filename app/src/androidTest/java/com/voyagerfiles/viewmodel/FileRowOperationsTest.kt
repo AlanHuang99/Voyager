@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
+import java.util.Date
+import com.voyagerfiles.data.model.FileItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -90,6 +92,31 @@ class FileRowOperationsTest {
         assertEquals(emptySet<String>(), viewModel.browseState.value.selectedFiles)
         assertEquals(listOf(selectedPath), viewModel.clipboardPaths.value)
         assertEquals(ClipboardOperation.CUT, viewModel.clipboardOperation.value)
+    }
+
+    @Test
+    fun indexedLocalRenameAndArchivesUseTheirOwnFolder() = runBlocking {
+        val viewModel = openRoot()
+        val folder = root.resolve("snapshot").apply { mkdir() }
+        val original = folder.resolve("target.txt").apply { writeText("indexed local file") }
+        val renamed = folder.resolve("renamed.txt")
+        fun snapshot(file: File) = FileItem(file.name, file.path, false, file.length(), Date(file.lastModified()))
+        suspend fun completed(condition: () -> Boolean) = withTimeout(10_000) {
+            while (!condition() || viewModel.operationState.value is OperationState.Running) delay(25)
+        }
+        withContext(Dispatchers.Main) { viewModel.rename(original.path, renamed.name, localFiles = true) }
+        completed { renamed.exists() }
+        val archive = folder.resolve("local.zip")
+        withContext(Dispatchers.Main) {
+            viewModel.createZip(listOf(renamed.path), archive.name, localItems = listOf(snapshot(renamed)))
+        }
+        completed { archive.exists() }
+        withContext(Dispatchers.Main) { viewModel.extractLocalArchive(snapshot(archive)) }
+        val extracted = folder.resolve("local_extracted/renamed.txt")
+        completed { extracted.exists() }
+        assertEquals("indexed local file", extracted.readText())
+        assertEquals("target", root.resolve("target.txt").readText())
+        assertEquals(root.path, viewModel.browseState.value.currentPath)
     }
 
     private suspend fun openRoot(): FileBrowserViewModel {

@@ -150,6 +150,13 @@
     <string name="filter_documents">Documentos</string>
     <string name="filter_archives">Archivo</string>
     <string name="filter_apps">Aplicaciones</string>
+    <string name="recents_title">Recent files</string>
+    <string name="recents_empty">No recent files</string>
+    <string name="recents_today">Today</string>
+    <string name="recents_yesterday">Yesterday</string>
+    <string name="recents_this_week">This week</string>
+    <string name="recents_older">Older</string>
+    <string name="recents_search">Search recent files</string>
     <string name="home_storage">Almacenamiento</string>
     <string name="home_active_sessions">Sesiones activas</string>
     <string name="home_quick_access">Acceso rápido</string>

@@ -150,6 +150,13 @@
     <string name="filter_documents">文档</string>
     <string name="filter_archives">压缩包</string>
     <string name="filter_apps">应用</string>
+    <string name="recents_title">Recent files</string>
+    <string name="recents_empty">No recent files</string>
+    <string name="recents_today">Today</string>
+    <string name="recents_yesterday">Yesterday</string>
+    <string name="recents_this_week">This week</string>
+    <string name="recents_older">Older</string>
+    <string name="recents_search">Search recent files</string>
     <string name="home_storage">存储</string>
     <string name="home_active_sessions">活动会话</string>
     <string name="home_quick_access">快捷访问</string>

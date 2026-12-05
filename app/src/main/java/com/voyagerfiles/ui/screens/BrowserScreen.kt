@@ -3,6 +3,8 @@ package com.voyagerfiles.ui.screens
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,7 +41,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Bookmark
@@ -48,25 +49,17 @@ import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.AlertDialog
@@ -90,19 +83,15 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -260,7 +249,6 @@ fun BrowserScreen(
     var showDetailsFor by remember { mutableStateOf<FileItem?>(null) }
     var showViewMenu by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
-    var showSelectionMoreMenu by remember { mutableStateOf(false) }
     var rowMenuPath by remember(
         state.selectedFiles.isNotEmpty(), state.currentPath, state.source, activeSession?.id, state.viewMode,
     ) { mutableStateOf<String?>(null) }
@@ -497,225 +485,93 @@ fun BrowserScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (isSelectionMode) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            pluralStringResource(
-                                R.plurals.items_selected,
-                                state.selectedFiles.size,
-                                state.selectedFiles.size,
-                            ),
+                FileSelectionToolbar(
+                    count = state.selectedFiles.size,
+                    model = selectionToolbarModel,
+                    enabled = runningOperation == null,
+                    onClear = viewModel::clearSelection,
+                    onAction = { action ->
+                        when (action) {
+                            SelectionToolbarAction.COPY -> viewModel.copyToClipboard(state.selectedFiles.toList())
+                            SelectionToolbarAction.CUT -> viewModel.cutToClipboard(state.selectedFiles.toList())
+                            SelectionToolbarAction.RENAME -> showRenameDialog = state.selectedFiles.single()
+                            SelectionToolbarAction.SHARE -> share(selectedItems, clearSelectionAfter = true)
+                            SelectionToolbarAction.DELETE -> deleteRequest = FileActionTargets(state.selectedFiles.toList(), fromSelection = true)
+                            SelectionToolbarAction.SELECT_ALL -> viewModel.selectAll()
+                            SelectionToolbarAction.DOWNLOAD -> viewModel.downloadSelected()
+                            SelectionToolbarAction.DETAILS -> showDetailsFor = selectedItems.singleOrNull()
+                            SelectionToolbarAction.OPEN_WITH -> selectedItems.singleOrNull()?.let { openWith(it, clearSelectionAfter = true) }
+                        }
+                    },
+                ) { closeMenu ->
+                    selectedItems.singleOrNull()?.takeIf { it.isDirectory && it.source == FileSource.LOCAL }?.let { folder ->
+                        FolderMenuItems(
+                            bookmarked = bookmarks.any { it.path == folder.path && it.source == FileSource.LOCAL },
+                            canFindDuplicates = runningOperation == null,
+                            onBookmark = { closeMenu(); toggleFolderBookmark(folder.path) },
+                            onPin = { closeMenu(); pinFolder(folder.path) },
+                            onFindDuplicates = { closeMenu(); onFindDuplicates(folder.path) },
                         )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = { viewModel.clearSelection() }) {
-                            Icon(Icons.Filled.Close, stringResource(R.string.content_desc_clear_selection))
+                    }
+                    selectedItems.singleOrNull()?.takeIf(AudioToneInstaller::isSupported)?.let { file ->
+                        AudioToneMenuItems(file) { selected, tone ->
+                            closeMenu()
+                            setAudioTone(selected, tone)
                         }
-                    },
-                    actions = {
-                        if (SelectionToolbarAction.COPY in selectionToolbarModel.primaryActions) {
-                            IconButton(
-                                onClick = { viewModel.copyToClipboard(state.selectedFiles.toList()) },
-                                enabled = runningOperation == null,
-                            ) {
-                                Icon(Icons.Filled.ContentCopy, stringResource(R.string.content_desc_copy))
-                            }
-                        }
-                        if (SelectionToolbarAction.CUT in selectionToolbarModel.primaryActions) {
-                            IconButton(
-                                onClick = { viewModel.cutToClipboard(state.selectedFiles.toList()) },
-                                enabled = runningOperation == null,
-                            ) {
-                                Icon(Icons.Filled.ContentCut, stringResource(R.string.content_desc_cut))
-                            }
-                        }
-                        if (SelectionToolbarAction.RENAME in selectionToolbarModel.primaryActions) {
-                            IconButton(
-                                onClick = { showRenameDialog = state.selectedFiles.single() },
-                                enabled = runningOperation == null,
-                            ) {
-                                Icon(Icons.Filled.DriveFileRenameOutline, stringResource(R.string.content_desc_rename))
-                            }
-                        }
-                        if (SelectionToolbarAction.SHARE in selectionToolbarModel.primaryActions) {
-                            IconButton(
-                                onClick = { share(selectedItems, clearSelectionAfter = true) },
-                                enabled = runningOperation == null,
-                            ) {
-                                Icon(Icons.Filled.Share, stringResource(R.string.content_desc_share))
-                            }
-                        }
-                        if (SelectionToolbarAction.DELETE in selectionToolbarModel.primaryActions) {
-                            IconButton(
-                                onClick = {
-                                    deleteRequest = FileActionTargets(state.selectedFiles.toList(), fromSelection = true)
-                                },
-                                enabled = runningOperation == null,
-                            ) {
-                                Icon(Icons.Filled.Delete, stringResource(R.string.content_desc_delete))
-                            }
-                        }
-                        Box {
-                            IconButton(
-                                onClick = { showSelectionMoreMenu = true },
-                                enabled = runningOperation == null,
-                            ) {
-                                Icon(
-                                    Icons.Filled.MoreVert,
-                                    stringResource(R.string.content_desc_more_selection_actions),
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showSelectionMoreMenu,
-                                onDismissRequest = { showSelectionMoreMenu = false },
-                            ) {
-                                selectedItems.singleOrNull()?.takeIf { it.isDirectory && it.source == FileSource.LOCAL }?.let { folder ->
-                                    FolderMenuItems(
-                                        bookmarked = bookmarks.any { it.path == folder.path && it.source == FileSource.LOCAL },
-                                        canFindDuplicates = runningOperation == null,
-                                        onBookmark = { showSelectionMoreMenu = false; toggleFolderBookmark(folder.path) },
-                                        onPin = { showSelectionMoreMenu = false; pinFolder(folder.path) },
-                                        onFindDuplicates = { showSelectionMoreMenu = false; onFindDuplicates(folder.path) },
-                                    )
+                    }
+                    if (BrowserArchiveAction.COMPRESS_TO_ZIP in archiveActions) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.dialog_compress_zip)) },
+                            leadingIcon = { Icon(Icons.Filled.Archive, null) },
+                            onClick = {
+                                requestZip(selectedItems, fromSelection = true)
+                                closeMenu()
+                            },
+                        )
+                    }
+                    if (BrowserArchiveAction.EXTRACT_HERE in archiveActions) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_extract_here)) },
+                            leadingIcon = { Icon(Icons.Filled.FolderOpen, null) },
+                            onClick = {
+                                viewModel.extractSelectedArchive()
+                                closeMenu()
+                            },
+                        )
+                    }
+                    if (BrowserArchiveAction.EXTRACTION_UNSUPPORTED in archiveActions) {
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(stringResource(R.string.action_extract_here))
+                                    BrowserArchiveActions
+                                        .unsupportedExtractionReason(selectedItems)
+                                        ?.asString()
+                                        ?.let { reason ->
+                                            Text(
+                                                text = reason,
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
+                                        }
                                 }
-                                selectedItems.singleOrNull()?.takeIf(AudioToneInstaller::isSupported)?.let { file ->
-                                    AudioToneMenuItems(file) { selected, tone ->
-                                        showSelectionMoreMenu = false
-                                        setAudioTone(selected, tone)
-                                    }
-                                }
-                                if (BrowserArchiveAction.COMPRESS_TO_ZIP in archiveActions) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.dialog_compress_zip)) },
-                                        leadingIcon = { Icon(Icons.Filled.Archive, null) },
-                                        onClick = {
-                                            requestZip(selectedItems, fromSelection = true)
-                                            showSelectionMoreMenu = false
-                                        },
-                                    )
-                                }
-                                if (BrowserArchiveAction.EXTRACT_HERE in archiveActions) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_extract_here)) },
-                                        leadingIcon = { Icon(Icons.Filled.FolderOpen, null) },
-                                        onClick = {
-                                            viewModel.extractSelectedArchive()
-                                            showSelectionMoreMenu = false
-                                        },
-                                    )
-                                }
-                                if (BrowserArchiveAction.EXTRACTION_UNSUPPORTED in archiveActions) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(stringResource(R.string.action_extract_here))
-                                                BrowserArchiveActions
-                                                    .unsupportedExtractionReason(selectedItems)
-                                                    ?.asString()
-                                                    ?.let { reason ->
-                                                        Text(
-                                                            text = reason,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                        )
-                                                    }
-                                            }
-                                        },
-                                        leadingIcon = { Icon(Icons.Filled.FolderOpen, null) },
-                                        enabled = false,
-                                        onClick = {},
-                                    )
-                                }
-                                if (SelectionToolbarAction.COPY in selectionToolbarModel.overflowActions) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_copy)) },
-                                        leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
-                                        onClick = {
-                                            viewModel.copyToClipboard(state.selectedFiles.toList())
-                                            showSelectionMoreMenu = false
-                                        },
-                                    )
-                                }
-                                if (SelectionToolbarAction.CUT in selectionToolbarModel.overflowActions) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_cut)) },
-                                        leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
-                                        onClick = {
-                                            viewModel.cutToClipboard(state.selectedFiles.toList())
-                                            showSelectionMoreMenu = false
-                                        },
-                                    )
-                                }
-                                if (SelectionToolbarAction.SELECT_ALL in selectionToolbarModel.overflowActions) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_select_all_visible)) },
-                                        leadingIcon = { Icon(Icons.Filled.SelectAll, null) },
-                                        onClick = {
-                                            viewModel.selectAll()
-                                            showSelectionMoreMenu = false
-                                        },
-                                    )
-                                }
-                                if (SelectionToolbarAction.DOWNLOAD in selectionToolbarModel.overflowActions) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_download)) },
-                                        leadingIcon = { Icon(Icons.Filled.Download, null) },
-                                        onClick = {
-                                            viewModel.downloadSelected()
-                                            showSelectionMoreMenu = false
-                                        },
-                                    )
-                                }
-                                if (SelectionToolbarAction.RENAME in selectionToolbarModel.overflowActions) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_rename)) },
-                                        leadingIcon = { Icon(Icons.Filled.DriveFileRenameOutline, null) },
-                                        onClick = {
-                                            showRenameDialog = state.selectedFiles.first()
-                                            showSelectionMoreMenu = false
-                                        },
-                                    )
-                                }
-                                selectedItems.singleOrNull()?.takeIf { LocalFileVisibility.targetName(it) != null }?.let { file ->
-                                    val hidden = file.name.startsWith('.')
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(if (hidden) R.string.action_unhide else R.string.action_hide)) },
-                                        leadingIcon = { Icon(if (hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, null) },
-                                        onClick = {
-                                            showSelectionMoreMenu = false
-                                            viewModel.toggleHidden(file.path)
-                                        },
-                                    )
-                                }
-                                if (SelectionToolbarAction.DETAILS in selectionToolbarModel.overflowActions) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.details_title)) },
-                                        leadingIcon = { Icon(Icons.Filled.Info, null) },
-                                        onClick = {
-                                            showDetailsFor = selectedItems.singleOrNull()
-                                            showSelectionMoreMenu = false
-                                        },
-                                    )
-                                }
-                                if (SelectionToolbarAction.OPEN_WITH in selectionToolbarModel.overflowActions) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_open_with)) },
-                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
-                                        onClick = {
-                                            showSelectionMoreMenu = false
-                                            selectedItems.singleOrNull()?.let { openWith(it, clearSelectionAfter = true) }
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                )
+                            },
+                            leadingIcon = { Icon(Icons.Filled.FolderOpen, null) },
+                            enabled = false,
+                            onClick = {},
+                        )
+                    }
+                    selectedItems.singleOrNull()?.takeIf { LocalFileVisibility.targetName(it) != null }?.let { file ->
+                        val hidden = file.name.startsWith('.')
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (hidden) R.string.action_unhide else R.string.action_hide)) },
+                            leadingIcon = { Icon(if (hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, null) },
+                            onClick = {
+                                closeMenu()
+                                viewModel.toggleHidden(file.path)
+                            },
+                        )
+                    }
+                }
             } else {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
@@ -1574,72 +1430,11 @@ enum class BrowserToolbarAction {
     DISCONNECT,
 }
 
-data class SelectionToolbarModel(
-    val primaryActions: List<SelectionToolbarAction>,
-    val overflowActions: List<SelectionToolbarAction>,
-) {
-    companion object {
-        fun forState(
-            isRemote: Boolean,
-            selectionCount: Int,
-            canShare: Boolean,
-            canOpenWith: Boolean = false,
-        ): SelectionToolbarModel {
-            val isSingle = selectionCount == 1
-            val primaryActions = when {
-                isSingle && canShare -> listOf(
-                    SelectionToolbarAction.SHARE,
-                    SelectionToolbarAction.RENAME,
-                    SelectionToolbarAction.DELETE,
-                )
-                isSingle -> listOf(
-                    SelectionToolbarAction.COPY,
-                    SelectionToolbarAction.RENAME,
-                    SelectionToolbarAction.DELETE,
-                )
-                canShare -> listOf(
-                    SelectionToolbarAction.COPY,
-                    SelectionToolbarAction.SHARE,
-                    SelectionToolbarAction.DELETE,
-                )
-                else -> listOf(
-                    SelectionToolbarAction.COPY,
-                    SelectionToolbarAction.DELETE,
-                )
-            }
-            return SelectionToolbarModel(
-                primaryActions = primaryActions,
-                overflowActions = buildList {
-                    if (SelectionToolbarAction.COPY !in primaryActions) {
-                        add(SelectionToolbarAction.COPY)
-                    }
-                    add(SelectionToolbarAction.CUT)
-                    add(SelectionToolbarAction.SELECT_ALL)
-                    if (isRemote) add(SelectionToolbarAction.DOWNLOAD)
-                    if (isSingle) add(SelectionToolbarAction.DETAILS)
-                    if (canOpenWith) add(SelectionToolbarAction.OPEN_WITH)
-                },
-            )
-        }
-    }
-}
-
 /** The files a dialog acts on, and whether they came from the selection (which is cleared afterwards). */
 private data class FileActionTargets(val paths: List<String>, val fromSelection: Boolean)
 
 private data class ArchiveNameRequest(val initialName: String, val targets: FileActionTargets)
 
-enum class SelectionToolbarAction {
-    COPY,
-    CUT,
-    DELETE,
-    SELECT_ALL,
-    DOWNLOAD,
-    RENAME,
-    SHARE,
-    DETAILS,
-    OPEN_WITH,
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
