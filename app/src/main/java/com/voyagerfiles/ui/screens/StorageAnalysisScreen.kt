@@ -67,6 +67,7 @@ import com.voyagerfiles.R
 import com.voyagerfiles.app.VoyagerApp
 import com.voyagerfiles.data.analysis.StorageReview
 import com.voyagerfiles.data.index.CategoryScanStatus
+import com.voyagerfiles.data.index.IndexedFileSelection
 import com.voyagerfiles.data.model.FileItem
 import com.voyagerfiles.ui.components.DeleteChoiceDialog
 import com.voyagerfiles.ui.components.DeleteChoiceDialogModel
@@ -110,14 +111,15 @@ fun StorageAnalysisScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var section by rememberSaveable { mutableStateOf("overview") }
-    var selected by remember { mutableStateOf(emptySet<String>()) }
+    val selection = remember { IndexedFileSelection() }
+    val selected by selection.selected.collectAsState()
     var deleteFiles by remember { mutableStateOf(emptyList<FileItem>()) }
     var showMenu by remember { mutableStateOf(false) }
     val overviewListState = rememberLazyListState()
     val reviewListState = rememberLazyListState()
     val busy = operation is OperationState.Running
     val refresh = {
-        selected = emptySet()
+        selection.clear()
         deleteFiles = emptyList()
         duplicates.clearScan()
         browser.refreshTrash()
@@ -167,12 +169,12 @@ fun StorageAnalysisScreen(
         }
     }
     LaunchedEffect(section) {
-        selected = emptySet()
+        selection.clear()
         if (section != "overview") reviewListState.scrollToItem(0)
         if (section != "duplicates") duplicates.cancelScan()
     }
     BackHandler(section != "overview" && !duplicateState.removing) { section = "overview" }
-    BackHandler(selected.isNotEmpty()) { selected = emptySet() }
+    BackHandler(selected.isNotEmpty()) { selection.clear() }
     if (section == "duplicates" && ready) {
         DuplicatesScreen("", { section = "overview" }, duplicates,
             onScan = { duplicates.scanIndexed(state.analysis.files, analysisViewModel::hasPermission) })
@@ -197,10 +199,10 @@ fun StorageAnalysisScreen(
         }
     }
     fun toggle(file: FileItem) {
-        if (shouldPerformSelectionHaptic(selected, file.path)) {
+        if (shouldPerformSelectionHaptic(selected.keys, file.path)) {
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
         }
-        selected = if (file.path in selected) selected - file.path else selected + file.path
+        selection.toggle(file)
     }
     fun remove(mode: DeleteMode) {
         val files = deleteFiles
@@ -218,6 +220,9 @@ fun StorageAnalysisScreen(
         "directories" -> directoryTotals.orEmpty()
         else -> review?.let { state.analysis.reviews[it].orEmpty() }.orEmpty()
     }
+    LaunchedEffect(files, status) {
+        if (status != CategoryScanStatus.SCANNING) selection.retainCurrent(files)
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -227,19 +232,19 @@ fun StorageAnalysisScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = {
-                        if (selected.isNotEmpty()) selected = emptySet()
+                        if (selected.isNotEmpty()) selection.clear()
                         else if (section == "overview") onNavigateBack()
                         else section = "overview"
                     }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.content_desc_back)) }
                 },
                 actions = {
-                    if (section != "overview") {
-                        IconButton(enabled = !busy && files.isNotEmpty(), onClick = { selected = files.mapTo(mutableSetOf()) { it.path } }) {
+                    if (section != "overview" && section != "directories") {
+                        IconButton(enabled = !busy && files.isNotEmpty(), onClick = { selection.selectAll(files) }) {
                             Icon(Icons.Filled.SelectAll, stringResource(R.string.action_select_all_visible))
                         }
                     }
                     if (selected.isNotEmpty()) {
-                        IconButton(enabled = !busy, onClick = { deleteFiles = files.filter { it.path in selected } }) {
+                        IconButton(enabled = !busy && ready, onClick = { deleteFiles = selected.values.toList() }) {
                             Icon(Icons.Filled.Delete, stringResource(R.string.action_delete))
                         }
                     } else {
@@ -322,7 +327,7 @@ fun StorageAnalysisScreen(
                     if (state.analysis.files.isEmpty()) item(key = "empty") {
                         Text(stringResource(R.string.analysis_empty), Modifier.padding(24.dp))
                     }
-                    if (status == CategoryScanStatus.LIMITED || state.index.coverage.any { it.inaccessibleEntries > 0 }) {
+                    if (status == CategoryScanStatus.LIMITED || state.index.coverage.any { it.inaccessibleEntries > 0 || it.status == CategoryScanStatus.UNAVAILABLE }) {
                         item(key = "incomplete") {
                             Text(stringResource(R.string.analysis_incomplete), Modifier.padding(24.dp), style = MaterialTheme.typography.bodySmall)
                         }
@@ -334,9 +339,9 @@ fun StorageAnalysisScreen(
                 }
                 items(files, key = { it.path }) { file ->
                     Column {
-                        FileListItem(file, file.path in selected, selected.isNotEmpty(),
+                        FileListItem(file, selected[file.path] == file, selected.isNotEmpty(),
                             onClick = { if (selected.isNotEmpty()) toggle(file) else open(file) },
-                            onLongClick = { toggle(file) },
+                            onLongClick = { if (!file.isDirectory) toggle(file) },
                             trailingContent = if (selected.isEmpty()) {
                                 {
                                     IconButton(onClick = { open(file, true) }) {

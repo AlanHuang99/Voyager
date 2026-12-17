@@ -1,5 +1,6 @@
 package com.voyagerfiles.data.index
 
+import com.voyagerfiles.data.analysis.summarizeStorage
 import com.voyagerfiles.util.StorageVolumeInfo
 import java.io.File
 import java.nio.file.Files
@@ -196,5 +197,20 @@ class StorageCategoryIndexTest {
     private fun write(root: File, path: String): File = root.resolve(path).also {
         it.parentFile!!.mkdirs()
         it.writeText("fixture")
+    }
+
+    @Test fun folderTotalCannotSelectHiddenDescendantsForDeletion() = runBlocking {
+        val root = temporary.newFolder()
+        val folder = root.resolve("photos").apply { mkdir() }
+        val hidden = folder.resolve(".kept").apply { writeText("unlisted") }
+        val volumes = listOf(StorageVolumeInfo("fixture", root.path, true, false, StorageVolumeInfo.STATE_MOUNTED))
+        val snapshot = index.scanAll(volumes, false) { true }.last()
+        val totals = summarizeStorage(snapshot.files).largestDirectories()
+        assertEquals(0L, totals.single().size)
+        val selection = IndexedFileSelection()
+        selection.selectAll(totals)
+        selection.toggle(totals.single())
+        assertTrue(selection.selected.value.isEmpty())
+        assertEquals("unlisted", hidden.readText())
     }
 }
