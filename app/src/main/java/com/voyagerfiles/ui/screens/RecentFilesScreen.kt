@@ -124,7 +124,8 @@ fun RecentFilesScreen(
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var selected by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    val selection = recentViewModel.selection
+    val selected by selection.selected.collectAsState()
     var pendingSelection by rememberSaveable { mutableStateOf(initialSelectedPath) }
     var renameFile by remember { mutableStateOf<FileItem?>(null) }
     var detailsFile by remember { mutableStateOf<FileItem?>(null) }
@@ -141,7 +142,7 @@ fun RecentFilesScreen(
     val folders = remember(state.files) { state.files.mapNotNull { File(it.path).parent }.distinct() }
     val busy = operation is OperationState.Running
     val refresh = {
-        selected = emptySet()
+        selection.clear()
         deleteFiles = emptyList()
         recentViewModel.refresh(showHidden, hasAllFilesAccess)
     }
@@ -164,14 +165,14 @@ fun RecentFilesScreen(
         message?.let { snackbar.showSnackbar(it.resolve(context.resources)); browser.clearSnackbar() }
     }
     LaunchedEffect(state.files, state.status, pendingSelection) {
-        if (state.status == CategoryScanStatus.DENIED) selected = emptySet()
+        if (state.status in setOf(CategoryScanStatus.DENIED, CategoryScanStatus.UNAVAILABLE, CategoryScanStatus.FAILED)) selection.clear()
         else if (state.status in setOf(CategoryScanStatus.COMPLETE, CategoryScanStatus.PARTIAL, CategoryScanStatus.LIMITED)) {
-            selected = selected.intersect(visibleFiles.mapTo(mutableSetOf()) { it.path })
+            selection.retainCurrent(visibleFiles)
         }
         pendingSelection?.let { path ->
             val file = state.files.firstOrNull { it.path == path }
             if (file != null && recentViewModel.validate(listOf(file))) {
-                selected = setOf(path)
+                selection.selectAll(listOf(file))
                 pendingSelection = null
             } else if (state.status != CategoryScanStatus.SCANNING && state.status != CategoryScanStatus.PENDING) {
                 pendingSelection = null
@@ -183,7 +184,7 @@ fun RecentFilesScreen(
         query = ""
         focusManager.clearFocus()
     }
-    BackHandler(selected.isNotEmpty()) { selected = emptySet() }
+    BackHandler(selected.isNotEmpty()) { selection.clear() }
 
     fun validated(files: List<FileItem>, action: () -> Unit) {
         scope.launch(Dispatchers.Main.immediate) {
@@ -194,10 +195,10 @@ fun RecentFilesScreen(
             }
         }
     }
-    val selectedFiles = visibleFiles.filter { it.path in selected }
+    val selectedFiles = visibleFiles.filter { selected[it.path] == it }
     fun toggle(file: FileItem) {
-        if (shouldPerformSelectionHaptic(selected, file.path)) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        selected = if (file.path in selected) selected - file.path else selected + file.path
+        if (shouldPerformSelectionHaptic(selected.keys, file.path)) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        selection.toggle(file)
     }
     val selectionModel = SelectionToolbarModel.forState(false, selectedFiles.size,
         ShareIntentPlan.forFiles(selectedFiles) != null, selectedFiles.singleOrNull()?.let(::canOpenWith) == true)
@@ -208,26 +209,26 @@ fun RecentFilesScreen(
     }
     fun selectionAction(action: SelectionToolbarAction) {
         when (action) {
-            SelectionToolbarAction.SELECT_ALL -> selected = visibleFiles.mapTo(mutableSetOf()) { it.path }
+            SelectionToolbarAction.SELECT_ALL -> selection.selectAll(visibleFiles)
             SelectionToolbarAction.DELETE -> deleteFiles = selectedFiles
             SelectionToolbarAction.RENAME -> renameFile = selectedFiles.singleOrNull()
             SelectionToolbarAction.DETAILS -> detailsFile = selectedFiles.singleOrNull()
             SelectionToolbarAction.DOWNLOAD -> Unit
             else -> validated(selectedFiles) {
                 when (action) {
-                    SelectionToolbarAction.COPY -> { browser.copyToClipboard(selectedFiles.map { it.path }, localFiles = true); selected = emptySet() }
+                    SelectionToolbarAction.COPY -> { browser.copyToClipboard(selectedFiles.map { it.path }, localFiles = true); selection.clear() }
                     SelectionToolbarAction.CUT -> {
                         val parent = File(selectedFiles.first().path).parent
                         browser.cutToClipboard(selectedFiles.map { it.path }, localFiles = true)
-                        selected = emptySet()
+                        selection.clear()
                         parent?.let(onOpenFolder)
                     }
                     SelectionToolbarAction.SHARE -> FileUtils.shareFiles(context, selectedFiles).fold(
-                        onSuccess = { selected = emptySet() },
+                        onSuccess = { selection.clear() },
                         onFailure = { scope.launch { snackbar.showSnackbar(context.getString(R.string.browser_share_failed)) } })
                     SelectionToolbarAction.OPEN_WITH -> selectedFiles.singleOrNull()?.let { file ->
                         FileUtils.openFileWith(context, file).fold(
-                            onSuccess = { selected = emptySet() },
+                            onSuccess = { selection.clear() },
                             onFailure = { scope.launch { snackbar.showSnackbar(context.getString(R.string.browser_file_open_failed)) } })
                     }
                     else -> Unit
@@ -247,7 +248,7 @@ fun RecentFilesScreen(
         deleteFiles = emptyList()
         validated(files) {
             browser.deletePaths(files.map { it.path }, mode, localFiles = true)
-            selected = emptySet()
+            selection.clear()
         }
     }
     val zone = ZoneId.systemDefault()
@@ -257,7 +258,7 @@ fun RecentFilesScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             if (selected.isNotEmpty()) {
-                FileSelectionToolbar(selected.size, selectionModel, !busy, { selected = emptySet() }, ::selectionAction) { closeMenu ->
+                FileSelectionToolbar(selected.size, selectionModel, !busy && selectedFiles.size == selected.size, { selection.clear() }, ::selectionAction) { closeMenu ->
                     selectedFiles.singleOrNull()?.takeIf(AudioToneInstaller::isSupported)?.let { file ->
                         AudioToneMenuItems(file) { item, tone -> closeMenu(); validated(listOf(item)) { setAudioTone(item, tone) } }
                     }
@@ -280,7 +281,7 @@ fun RecentFilesScreen(
                                 }
                             }
                         }, leadingIcon = { Icon(Icons.Filled.FolderOpen, null) }, enabled = supported,
-                            onClick = { closeMenu(); validated(selectedFiles) { browser.extractLocalArchive(selectedFiles.single()); selected = emptySet() } })
+                            onClick = { closeMenu(); validated(selectedFiles) { browser.extractLocalArchive(selectedFiles.single()); selection.clear() } })
                     }
                     selectedFiles.singleOrNull()?.takeIf { LocalFileVisibility.targetName(it) != null }?.let { file ->
                         val hidden = file.name.startsWith('.')
@@ -288,7 +289,7 @@ fun RecentFilesScreen(
                             leadingIcon = { Icon(if (hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, null) },
                             onClick = { closeMenu(); validated(listOf(file)) {
                                 browser.rename(file.path, checkNotNull(LocalFileVisibility.targetName(file)), localFiles = true)
-                                selected = emptySet()
+                                selection.clear()
                             } })
                     }
                 }
@@ -336,7 +337,7 @@ fun RecentFilesScreen(
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_select_all_visible)) },
                                 enabled = visibleFiles.isNotEmpty(),
-                                onClick = { selected = visibleFiles.mapTo(mutableSetOf()) { it.path }; showMenu = false },
+                                onClick = { selection.selectAll(visibleFiles); showMenu = false },
                             )
                         }
                     },
@@ -352,7 +353,7 @@ fun RecentFilesScreen(
                     item(key = "search") {
                         OutlinedTextField(
                             value = query,
-                            onValueChange = { query = it; selected = emptySet() },
+                            onValueChange = { query = it; selection.clear() },
                             placeholder = { Text(stringResource(R.string.recents_search)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("recent-search"),
@@ -366,11 +367,11 @@ fun RecentFilesScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         item(key = "all") {
-                            FilterChip(selected = folder == null, onClick = { folder = null; selected = emptySet() },
+                            FilterChip(selected = folder == null, onClick = { folder = null; selection.clear() },
                                 label = { Text(stringResource(R.string.filter_all)) })
                         }
                         items(folders, key = { it }) { path ->
-                            FilterChip(selected = folder == path, onClick = { folder = path; selected = emptySet() },
+                            FilterChip(selected = folder == path, onClick = { folder = path; selection.clear() },
                                 label = { Text(File(path).name, Modifier.widthIn(max = 140.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) })
                         }
                     }
@@ -411,7 +412,7 @@ fun RecentFilesScreen(
                             items(files.chunked(gridColumns), key = { "grid:${it.first().path}" }) { row ->
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     row.forEach { file ->
-                                        FileGridItem(file, file.path in selected, selected.isNotEmpty(),
+                                        FileGridItem(file, selected[file.path] == file, selected.isNotEmpty(),
                                             onClick = { if (selected.isNotEmpty()) toggle(file) else open(file) },
                                             onLongClick = { toggle(file) },
                                             modifier = Modifier.weight(1f),
@@ -424,7 +425,7 @@ fun RecentFilesScreen(
                             items(files, key = { it.path }) { file ->
                                 Column {
                                     FileListItem(
-                                        file, file.path in selected, selected.isNotEmpty(),
+                                        file, selected[file.path] == file, selected.isNotEmpty(),
                                         onClick = { if (selected.isNotEmpty()) toggle(file) else open(file) },
                                         onLongClick = { toggle(file) },
                                         compact = browseState.viewMode == ViewMode.COMPACT,
@@ -450,7 +451,7 @@ fun RecentFilesScreen(
     renameFile?.let { file ->
         RenameDialog(currentName = file.name, onDismiss = { renameFile = null }, onRename = { name ->
             renameFile = null
-            validated(listOf(file)) { browser.rename(file.path, name, localFiles = true); selected = emptySet() }
+            validated(listOf(file)) { browser.rename(file.path, name, localFiles = true); selection.clear() }
         })
     }
     detailsFile?.let { FileDetailsSheet(it) { detailsFile = null } }
@@ -458,7 +459,7 @@ fun RecentFilesScreen(
         val targets = archiveFiles
         ArchiveNameDialog(initialName = archiveName, onDismiss = { archiveFiles = emptyList() }, onCreate = { name ->
             archiveFiles = emptyList()
-            validated(targets) { browser.createZip(targets.map { it.path }, name, localItems = targets); selected = emptySet() }
+            validated(targets) { browser.createZip(targets.map { it.path }, name, localItems = targets); selection.clear() }
         })
     }
     if (deleteFiles.isNotEmpty()) {

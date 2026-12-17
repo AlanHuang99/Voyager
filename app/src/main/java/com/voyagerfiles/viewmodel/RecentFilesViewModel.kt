@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.voyagerfiles.data.index.CategoryIndexState
 import com.voyagerfiles.data.index.CategoryScanStatus
+import com.voyagerfiles.data.index.IndexedFileSelection
 import com.voyagerfiles.data.index.StorageCategoryIndex
 import com.voyagerfiles.data.model.FileItem
 import com.voyagerfiles.data.recents.loadRecentFiles
@@ -26,6 +27,7 @@ import kotlinx.coroutines.withContext
 class RecentFilesViewModel(application: Application) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(CategoryIndexState())
     val state = mutableState.asStateFlow()
+    internal val selection = IndexedFileSelection()
     private var job: Job? = null
 
     private fun hasPermission(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
