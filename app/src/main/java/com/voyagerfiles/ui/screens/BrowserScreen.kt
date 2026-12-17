@@ -170,6 +170,7 @@ fun BrowserScreen(
     onFindDuplicates: (String) -> Unit = {},
     hasAllFilesAccess: Boolean = true,
     onSearchSharedStorage: ((String) -> Unit)? = null,
+    onNavigateHome: () -> Unit = onNavigateBack,
 ) {
     val state by viewModel.browseState.collectAsState()
     val rootEditor by viewModel.rootEditor.collectAsState()
@@ -840,7 +841,11 @@ fun BrowserScreen(
                 OperationProgressContent(operation, onCancel = viewModel::cancelOperation)
             }
             if (runningOperation == null) {
-                operationResult?.let { OperationResultContent(it, onDismiss = viewModel::dismissOperationResult, onRemoveExtraction = viewModel::requestExtractionRemoval) }
+                operationResult?.let { result ->
+                    val removable = result.archiveReport?.let(viewModel::canRemoveExtraction) == true
+                    OperationResultContent(result, onDismiss = viewModel::dismissOperationResult,
+                        onRemoveExtraction = if (removable) viewModel::requestExtractionRemoval else null)
+                }
             }
             PullToRefreshBox(
                 isRefreshing = pullRefreshing && state.isLoading,
@@ -1076,7 +1081,7 @@ fun BrowserScreen(
             },
             onNavigateHome = {
                 showSessionsSheet = false
-                leaveBrowser()
+                onNavigateHome()
             },
             onDismiss = { showSessionsSheet = false },
         )

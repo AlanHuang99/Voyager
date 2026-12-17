@@ -6,6 +6,7 @@ import android.provider.MediaStore
 import com.voyagerfiles.data.index.CategoryIndexState
 import com.voyagerfiles.data.index.CategoryScanStatus
 import com.voyagerfiles.data.model.FileItem
+import com.voyagerfiles.data.model.LocalFileIdentity
 import com.voyagerfiles.util.StorageVolumeInfo
 import java.io.File
 import java.io.IOException
@@ -78,7 +79,7 @@ suspend fun loadRecentFiles(
                         if (path.toString() in files) continue
                         if (files.size == limit) { limited = true; break }
                         files[path.toString()] = FileItem(path.fileName.toString(), path.toString(), false,
-                            attrs.size(), Date(attrs.lastModifiedTime().toMillis()), hidden)
+                            attrs.size(), Date(attrs.lastModifiedTime().toMillis()), hidden, localIdentity = LocalFileIdentity(attrs))
                         if (files.size == 1 || files.size == 16 || files.size % 128 == 0) onBatch(files.values.toList())
                     } catch (_: IOException) {
                         // MediaStore can retain entries for files that have disappeared or become inaccessible.

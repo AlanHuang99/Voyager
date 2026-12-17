@@ -783,6 +783,7 @@ object ArchiveService {
 
         fun report(complete: Boolean) = ArchiveExtractionReport(
             root = checkNotNull(createdRoot),
+            origin = if (complete) null else java.lang.ref.WeakReference(provider),
             extractedEntries = completedEntries,
             extractedFiles = writtenFiles,
             totalEntries = totalEntries,

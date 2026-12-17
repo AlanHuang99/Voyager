@@ -165,9 +165,12 @@ fun RecentFilesScreen(
         message?.let { snackbar.showSnackbar(it.resolve(context.resources)); browser.clearSnackbar() }
     }
     LaunchedEffect(state.files, state.status) {
-        if (state.status in setOf(CategoryScanStatus.DENIED, CategoryScanStatus.UNAVAILABLE, CategoryScanStatus.FAILED)) selection.clear()
-        else if (state.status in setOf(CategoryScanStatus.COMPLETE, CategoryScanStatus.PARTIAL, CategoryScanStatus.LIMITED)) {
+        if (state.status in setOf(CategoryScanStatus.DENIED, CategoryScanStatus.UNAVAILABLE, CategoryScanStatus.FAILED)) {
+            selection.clear()
+            deleteFiles = emptyList()
+        } else if (state.status in setOf(CategoryScanStatus.COMPLETE, CategoryScanStatus.PARTIAL, CategoryScanStatus.LIMITED)) {
             selection.retainCurrent(visibleFiles)
+            if (deleteFiles.any { selection.selected.value[it.path] != it }) deleteFiles = emptyList()
         }
     }
     BackHandler(searching && selected.isEmpty()) {
@@ -181,7 +184,8 @@ fun RecentFilesScreen(
         scope.launch(Dispatchers.Main.immediate) {
             if (recentViewModel.validate(files)) action()
             else {
-                refresh()
+                deleteFiles = emptyList()
+                recentViewModel.refresh(showHidden, hasAllFilesAccess)
                 snackbar.showSnackbar(context.getString(R.string.category_stale_file))
             }
         }
@@ -209,10 +213,10 @@ fun RecentFilesScreen(
             SelectionToolbarAction.DOWNLOAD -> Unit
             else -> validated(selectedFiles) {
                 when (action) {
-                    SelectionToolbarAction.COPY -> { browser.copyToClipboard(selectedFiles.map { it.path }, localFiles = true); selection.clear() }
+                    SelectionToolbarAction.COPY -> { browser.copyIndexedToClipboard(selectedFiles, cut = false); selection.clear() }
                     SelectionToolbarAction.CUT -> {
                         val parent = File(selectedFiles.first().path).parent
-                        browser.cutToClipboard(selectedFiles.map { it.path }, localFiles = true)
+                        browser.copyIndexedToClipboard(selectedFiles, cut = true)
                         selection.clear()
                         parent?.let(onOpenFolder)
                     }
@@ -240,7 +244,7 @@ fun RecentFilesScreen(
         val files = deleteFiles
         deleteFiles = emptyList()
         validated(files) {
-            browser.deletePaths(files.map { it.path }, mode, localFiles = true)
+            browser.deleteIndexedFiles(files, mode)
             selection.clear()
         }
     }
@@ -281,7 +285,7 @@ fun RecentFilesScreen(
                         DropdownMenuItem(text = { Text(stringResource(if (hidden) R.string.action_unhide else R.string.action_hide)) },
                             leadingIcon = { Icon(if (hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, null) },
                             onClick = { closeMenu(); validated(listOf(file)) {
-                                browser.rename(file.path, checkNotNull(LocalFileVisibility.targetName(file)), localFiles = true)
+                                browser.renameIndexedFile(file, checkNotNull(LocalFileVisibility.targetName(file)))
                                 selection.clear()
                             } })
                     }
@@ -446,7 +450,7 @@ fun RecentFilesScreen(
     renameFile?.let { file ->
         RenameDialog(currentName = file.name, onDismiss = { renameFile = null }, onRename = { name ->
             renameFile = null
-            validated(listOf(file)) { browser.rename(file.path, name, localFiles = true); selection.clear() }
+            validated(listOf(file)) { browser.renameIndexedFile(file, name); selection.clear() }
         })
     }
     detailsFile?.let { FileDetailsSheet(it) { detailsFile = null } }

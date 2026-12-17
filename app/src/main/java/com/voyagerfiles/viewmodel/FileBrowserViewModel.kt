@@ -24,6 +24,7 @@ import com.voyagerfiles.data.model.Bookmark
 import com.voyagerfiles.data.model.BrowseState
 import com.voyagerfiles.data.model.ConnectionProtocol
 import com.voyagerfiles.data.model.LocalFileVisibility
+import com.voyagerfiles.data.repository.IndexedFileSource
 import com.voyagerfiles.data.repository.LocalFileProvider
 import com.voyagerfiles.data.model.FileItem
 import com.voyagerfiles.data.model.FileSource
@@ -45,6 +46,7 @@ import com.voyagerfiles.data.repository.FileDownloader
 import com.voyagerfiles.data.repository.FileProvider
 import com.voyagerfiles.data.repository.FileProviderFactory
 import com.voyagerfiles.data.repository.LocalTrashManager
+import com.voyagerfiles.data.repository.removeIndexedFile
 import com.voyagerfiles.data.repository.StreamTransferProgress
 import com.voyagerfiles.security.AndroidCredentialCipher
 import com.voyagerfiles.playback.PlaybackEntry
@@ -119,6 +121,10 @@ class FileBrowserViewModel @JvmOverloads constructor(
     )
 
     private var fileProvider: FileProvider = FileProviderFactory.createLocal()
+        set(value) {
+            if (field !== value) _pendingExtractionRemoval.value = null
+            field = value
+        }
     private var browserSessionRootPath: String? = null
     private var initialNavigationJob: Job? = null
     private val sessionProviders = mutableMapOf<String, FileProvider>()
@@ -709,14 +715,22 @@ class FileBrowserViewModel @JvmOverloads constructor(
         deletePaths(_browseState.value.selectedFiles.toList(), mode, clearSelectionAfter = true)
     }
 
-    fun deletePaths(
+    fun deletePaths(paths: List<String>, mode: DeleteMode? = null, clearSelectionAfter: Boolean = false) {
+        deleteTargets(paths, mode, clearSelectionAfter, null)
+    }
+
+    fun deleteIndexedFiles(files: List<FileItem>, mode: DeleteMode) {
+        val selected = files.associateBy { it.path }
+        deleteTargets(selected.keys.toList(), mode, false, selected)
+    }
+
+    private fun deleteTargets(
         paths: List<String>,
-        mode: DeleteMode? = null,
-        clearSelectionAfter: Boolean = false,
-        localFiles: Boolean = false,
+        mode: DeleteMode?,
+        clearSelectionAfter: Boolean,
+        indexed: Map<String, FileItem>?,
     ) {
-        val state = _browseState.value
-        val source = if (localFiles) FileSource.LOCAL else state.source
+        val source = if (indexed != null) FileSource.LOCAL else _browseState.value.source
         val selectedPaths = paths.toList()
         if (selectedPaths.isEmpty()) return
         val resolvedMode = mode ?: if (source == FileSource.LOCAL && useTrash.value) {
@@ -729,7 +743,7 @@ class FileBrowserViewModel @JvmOverloads constructor(
             return
         }
         val moveToTrash = resolvedMode == DeleteMode.TRASH
-        val provider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
+        val provider = fileProvider
         launchOperation(
             if (moveToTrash) R.string.progress_moving_to_trash else R.string.progress_deleting,
             if (moveToTrash) R.string.operation_trash else R.string.operation_delete,
@@ -738,7 +752,11 @@ class FileBrowserViewModel @JvmOverloads constructor(
             var failed = 0
             var firstError: Throwable? = null
             for (path in selectedPaths) {
-                val result = if (moveToTrash) trashManager.moveToTrash(path).map { Unit } else provider.delete(path)
+                val result = when {
+                    indexed != null -> removeIndexedFile(indexed.getValue(path), if (moveToTrash) trashManager else null)
+                    moveToTrash -> trashManager.moveToTrash(path).map { Unit }
+                    else -> provider.delete(path)
+                }
                 result.onFailure { error ->
                     failed++
                     operationController.recordFailure(error)
@@ -768,9 +786,14 @@ class FileBrowserViewModel @JvmOverloads constructor(
         }
     }
 
-    fun rename(oldPath: String, newName: String, localFiles: Boolean = false) {
+    fun rename(oldPath: String, newName: String) {
         val validatedName = validFileNameOrNotify(newName) ?: return
-        renameFile(oldPath, validatedName, if (localFiles) FileProviderFactory.createLocal() else fileProvider)
+        renameFile(oldPath, validatedName)
+    }
+
+    fun renameIndexedFile(file: FileItem, newName: String) {
+        val validatedName = validFileNameOrNotify(newName) ?: return
+        renameFile(file.path, validatedName, IndexedFileSource(listOf(file)))
     }
 
     fun toggleHidden(path: String) {
@@ -882,7 +905,8 @@ class FileBrowserViewModel @JvmOverloads constructor(
     }
 
     fun extractLocalArchive(file: FileItem) {
-        launchArchiveExtraction(file, File(file.path).parent ?: return, false, FileProviderFactory.createLocal())
+        val provider = fileProvider as? LocalFileProvider ?: LocalFileProvider()
+        launchArchiveExtraction(file, File(file.path).parent ?: return, false, provider)
     }
 
     private fun launchArchiveExtraction(
@@ -934,11 +958,14 @@ class FileBrowserViewModel @JvmOverloads constructor(
         }
     }
 
+    fun canRemoveExtraction(report: ArchiveExtractionReport): Boolean = report.canRemoveFrom(fileProvider)
+
     /**
      * Removes a kept extraction through the browser's own delete confirmation, Trash included, so the
      * user sees exactly which folder goes. Opens the folder that contains it first when needed.
      */
     fun requestExtractionRemoval(report: ArchiveExtractionReport) {
+        if (!canRemoveExtraction(report)) return
         val root = report.root.path
         _pendingExtractionRemoval.value = root
         val parent = fileProvider.getParentPath(root) ?: return
@@ -963,20 +990,24 @@ class FileBrowserViewModel @JvmOverloads constructor(
         return true
     }
 
-    fun copyToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true, localFiles: Boolean = false) {
-        _clipboardPaths.value = paths
-        _clipboardOperation.value = ClipboardOperation.COPY
-        clipboardProvider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
-        if (clearSelectionAfter) clearSelection()
-        showSnackbar(UiText.Plural(R.plurals.items_copied, paths.size, listOf(paths.size)))
+    fun copyToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true) =
+        setClipboard(paths, ClipboardOperation.COPY, fileProvider, clearSelectionAfter)
+
+    fun cutToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true) =
+        setClipboard(paths, ClipboardOperation.CUT, fileProvider, clearSelectionAfter)
+
+    fun copyIndexedToClipboard(files: List<FileItem>, cut: Boolean) {
+        val operation = if (cut) ClipboardOperation.CUT else ClipboardOperation.COPY
+        setClipboard(files.map { it.path }, operation, IndexedFileSource(files), clearSelectionAfter = false)
     }
 
-    fun cutToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true, localFiles: Boolean = false) {
+    private fun setClipboard(paths: List<String>, operation: ClipboardOperation, provider: FileProvider, clearSelectionAfter: Boolean) {
         _clipboardPaths.value = paths
-        _clipboardOperation.value = ClipboardOperation.CUT
-        clipboardProvider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
+        _clipboardOperation.value = operation
+        clipboardProvider = provider
         if (clearSelectionAfter) clearSelection()
-        showSnackbar(UiText.Plural(R.plurals.items_cut, paths.size, listOf(paths.size)))
+        val message = if (operation == ClipboardOperation.CUT) R.plurals.items_cut else R.plurals.items_copied
+        showSnackbar(UiText.Plural(message, paths.size, listOf(paths.size)))
     }
 
     fun clearClipboard() {

@@ -7,6 +7,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import java.util.Date
 import com.voyagerfiles.data.model.FileItem
+import com.voyagerfiles.data.model.LocalFileIdentity
+import java.nio.file.Files
+import java.nio.file.attribute.BasicFileAttributes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -100,11 +103,12 @@ class FileRowOperationsTest {
         val folder = root.resolve("snapshot").apply { mkdir() }
         val original = folder.resolve("target.txt").apply { writeText("indexed local file") }
         val renamed = folder.resolve("renamed.txt")
-        fun snapshot(file: File) = FileItem(file.name, file.path, false, file.length(), Date(file.lastModified()))
+        fun snapshot(file: File) = FileItem(file.name, file.path, false, file.length(), Date(file.lastModified()),
+            localIdentity = LocalFileIdentity(Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)))
         suspend fun completed(condition: () -> Boolean) = withTimeout(10_000) {
             while (!condition() || viewModel.operationState.value is OperationState.Running) delay(25)
         }
-        withContext(Dispatchers.Main) { viewModel.rename(original.path, renamed.name, localFiles = true) }
+        withContext(Dispatchers.Main) { viewModel.renameIndexedFile(snapshot(original), renamed.name) }
         completed { renamed.exists() }
         val archive = folder.resolve("local.zip")
         withContext(Dispatchers.Main) {

@@ -17,6 +17,7 @@ data class FileItem(
     val permissions: String? = null,
     val owner: String? = null,
     val source: FileSource = FileSource.LOCAL,
+    val localIdentity: LocalFileIdentity? = null,
 ) {
     val extension: String
         get() = if (isDirectory) "" else name.substringAfterLast('.', "")
