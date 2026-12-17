@@ -109,7 +109,6 @@ fun RecentFilesScreen(
     onRequestAllFilesAccess: () -> Unit,
     onNavigateBack: () -> Unit,
     onOpenFolder: (String) -> Unit,
-    initialSelectedPath: String? = null,
     recentViewModel: RecentFilesViewModel = viewModel(),
 ) {
     val state by recentViewModel.state.collectAsState()
@@ -126,7 +125,6 @@ fun RecentFilesScreen(
     val snackbar = remember { SnackbarHostState() }
     val selection = recentViewModel.selection
     val selected by selection.selected.collectAsState()
-    var pendingSelection by rememberSaveable { mutableStateOf(initialSelectedPath) }
     var renameFile by remember { mutableStateOf<FileItem?>(null) }
     var detailsFile by remember { mutableStateOf<FileItem?>(null) }
     var archiveFiles by remember { mutableStateOf(emptyList<FileItem>()) }
@@ -164,19 +162,10 @@ fun RecentFilesScreen(
     LaunchedEffect(message) {
         message?.let { snackbar.showSnackbar(it.resolve(context.resources)); browser.clearSnackbar() }
     }
-    LaunchedEffect(state.files, state.status, pendingSelection) {
+    LaunchedEffect(state.files, state.status) {
         if (state.status in setOf(CategoryScanStatus.DENIED, CategoryScanStatus.UNAVAILABLE, CategoryScanStatus.FAILED)) selection.clear()
         else if (state.status in setOf(CategoryScanStatus.COMPLETE, CategoryScanStatus.PARTIAL, CategoryScanStatus.LIMITED)) {
             selection.retainCurrent(visibleFiles)
-        }
-        pendingSelection?.let { path ->
-            val file = state.files.firstOrNull { it.path == path }
-            if (file != null && recentViewModel.validate(listOf(file))) {
-                selection.selectAll(listOf(file))
-                pendingSelection = null
-            } else if (state.status != CategoryScanStatus.SCANNING && state.status != CategoryScanStatus.PENDING) {
-                pendingSelection = null
-            }
         }
     }
     BackHandler(searching && selected.isEmpty()) {
@@ -195,7 +184,8 @@ fun RecentFilesScreen(
             }
         }
     }
-    val selectedFiles = visibleFiles.filter { selected[it.path] == it }
+    val selectedFiles = selected.values.toList()
+    val selectionReady = !busy && selected.isNotEmpty() && visibleFiles.count { selected[it.path] == it } == selected.size
     fun toggle(file: FileItem) {
         if (shouldPerformSelectionHaptic(selected.keys, file.path)) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         selection.toggle(file)
@@ -208,6 +198,7 @@ fun RecentFilesScreen(
         scope.launch { snackbar.showSnackbar(context.getString(R.string.audio_tone_permission)) }
     }
     fun selectionAction(action: SelectionToolbarAction) {
+        if (!selectionReady) return
         when (action) {
             SelectionToolbarAction.SELECT_ALL -> selection.selectAll(visibleFiles)
             SelectionToolbarAction.DELETE -> deleteFiles = selectedFiles
@@ -258,7 +249,7 @@ fun RecentFilesScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             if (selected.isNotEmpty()) {
-                FileSelectionToolbar(selected.size, selectionModel, !busy && selectedFiles.size == selected.size, { selection.clear() }, ::selectionAction) { closeMenu ->
+                FileSelectionToolbar(selected.size, selectionModel, selectionReady, { selection.clear() }, ::selectionAction) { closeMenu ->
                     selectedFiles.singleOrNull()?.takeIf(AudioToneInstaller::isSupported)?.let { file ->
                         AudioToneMenuItems(file) { item, tone -> closeMenu(); validated(listOf(item)) { setAudioTone(item, tone) } }
                     }

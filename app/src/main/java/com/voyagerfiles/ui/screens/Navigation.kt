@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavType
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -36,6 +37,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.voyagerfiles.viewmodel.FileBrowserViewModel
+import com.voyagerfiles.viewmodel.RecentFilesViewModel
 import com.voyagerfiles.data.index.StorageCategory
 import com.voyagerfiles.R
 import com.voyagerfiles.util.FolderShortcuts
@@ -57,10 +59,7 @@ sealed class Screen(val route: String) {
         fun createRoute(category: StorageCategory): String = "category/${category.name}"
     }
     data object Search : Screen("search")
-    data object Recents : Screen("recents?selectedPath={selectedPath}") {
-        fun createRoute(selectedPath: String? = null): String =
-            selectedPath?.let { "recents?selectedPath=${Uri.encode(it)}" } ?: "recents"
-    }
+    data object Recents : Screen("recents")
     data object Connections : Screen("connections")
     data object Trash : Screen("trash")
     data object Settings : Screen("settings")
@@ -161,8 +160,12 @@ fun AppNavigation(
                     onRequestAllFilesAccess = onRequestAllFilesAccess,
                     onNavigateToCategory = { navController.navigate(Screen.Category.createRoute(it)) },
                     onNavigateToSearch = { navController.navigate(Screen.Search.route) },
-                    onNavigateToRecents = { navController.navigate(Screen.Recents.createRoute()) },
-                    onSelectRecentFile = { navController.navigate(Screen.Recents.createRoute(it)) },
+                    onNavigateToRecents = { navController.navigate(Screen.Recents.route) },
+                    onSelectRecentFile = { file ->
+                        navController.navigate(Screen.Recents.route)
+                        val entry = navController.getBackStackEntry(Screen.Recents.route)
+                        ViewModelProvider(entry)[RecentFilesViewModel::class.java].selection.selectAll(listOf(file))
+                    },
                 )
             }
 
@@ -218,15 +221,10 @@ fun AppNavigation(
                 }
             }
 
-            composable(Screen.Recents.route, arguments = listOf(navArgument("selectedPath") {
-                type = NavType.StringType
-                nullable = true
-                defaultValue = null
-            })) { entry ->
+            composable(Screen.Recents.route) {
                 val browseState by viewModel.browseState.collectAsState()
                 RecentFilesScreen(
                     browser = viewModel,
-                    initialSelectedPath = entry.arguments?.getString("selectedPath"),
                     showHidden = browseState.showHidden,
                     hasAllFilesAccess = hasAllFilesAccess,
                     onRequestAllFilesAccess = onRequestAllFilesAccess,

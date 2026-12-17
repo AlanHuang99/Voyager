@@ -43,9 +43,9 @@ class RecentFilesNavigationTest {
     @Test fun recentSelectionUsesClipboardAndDeleteAndFolderNavigationReturnsToRecents() {
         assumeTrue(Environment.isExternalStorageManager())
         val root = File(Environment.getExternalStorageDirectory(), "VoyagerRecentUI-${UUID.randomUUID()}").apply { mkdirs() }
-        val file = root.resolve("Trip notes.txt").apply { writeText("recent fixture") }
+        val file = root.resolve("Trip notes-${root.name}.txt").apply { writeText("recent fixture") }
         val camera = root.resolve("Camera").apply { mkdir() }
-        val photo = camera.resolve("Sunset.png").apply {
+        val photo = camera.resolve("Sunset-${root.name}.png").apply {
             outputStream().use { output ->
                 Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFFFB74D.toInt()) }
                     .compress(Bitmap.CompressFormat.PNG, 100, output)

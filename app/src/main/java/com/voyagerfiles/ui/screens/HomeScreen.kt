@@ -93,7 +93,7 @@ fun HomeScreen(
     onNavigateToCategory: (StorageCategory) -> Unit = {},
     onNavigateToSearch: () -> Unit = {},
     onNavigateToRecents: () -> Unit = {},
-    onSelectRecentFile: (String) -> Unit = {},
+    onSelectRecentFile: (FileItem) -> Unit = {},
 ) {
     val bookmarks by viewModel.bookmarks.collectAsState()
     val dismissedTranslationNotices by viewModel.dismissedTranslationNotices.collectAsState()
@@ -313,7 +313,7 @@ fun HomeScreen(
                                 showHidden = browseState.showHidden,
                                 hasAllFilesAccess = hasAllFilesAccess,
                                 onNavigate = onNavigateToRecents,
-                                onSelectFile = { onSelectRecentFile(it.path) },
+                                onSelectFile = onSelectRecentFile,
                             )
                         }
                     }
