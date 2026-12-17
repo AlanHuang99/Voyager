@@ -87,7 +87,14 @@ class DuplicatesScreenTest {
         a.delete()
         compose.onNodeWithText("Remove selected (1)").performClick()
         compose.onNodeWithText("Delete permanently").performClick()
-        compose.waitUntil(10_000) { !vm.state.value.removing && vm.state.value.message != null }
+        compose.waitUntil(10_000) { !vm.state.value.removing && vm.state.value.removalMessage != null }
+        val failure = vm.state.value.removalMessage
+        compose.runOnIdle {
+            vm.clearScan(keepRemoval = true)
+            vm.scanIndexed(emptyList(), { true }, force = false)
+        }
+        compose.waitUntil(10_000) { vm.state.value.result != null }
+        assertEquals(failure, vm.state.value.removalMessage)
         assertEquals("same", b.readText())
         assertTrue(vm.state.value.selected.isEmpty())
     }
@@ -131,7 +138,8 @@ class DuplicatesScreenTest {
         compose.onNodeWithText("b.txt").performClick()
         compose.onNodeWithText("Remove selected (1)").performClick()
         compose.onNodeWithText("Delete permanently").performClick()
-        compose.waitUntil(5_000) { vm.state.value.message != null }
+        compose.waitUntil(5_000) { vm.state.value.removalMessage != null }
+        compose.onNodeWithText("Foreground start failed").assertExists()
         assertFalse(vm.state.value.removing)
         assertEquals("same", a.readText())
         assertEquals("same", b.readText())

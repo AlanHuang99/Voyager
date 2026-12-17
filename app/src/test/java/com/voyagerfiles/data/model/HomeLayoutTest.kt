@@ -12,6 +12,7 @@ class HomeLayoutTest {
         assertEquals(
             listOf(
                 HomeSection.STORAGE,
+                HomeSection.STORAGE_ANALYSIS,
                 HomeSection.ACTIVE_SESSIONS,
                 HomeSection.QUICK_ACCESS,
                 HomeSection.RECENT_FILES,
@@ -35,6 +36,7 @@ class HomeLayoutTest {
             listOf(
                 HomeSection.FOLDERS,
                 HomeSection.STORAGE,
+                HomeSection.STORAGE_ANALYSIS,
                 HomeSection.ACTIVE_SESSIONS,
                 HomeSection.QUICK_ACCESS,
                 HomeSection.RECENT_FILES,

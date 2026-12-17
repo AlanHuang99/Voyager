@@ -61,6 +61,7 @@ sealed class Screen(val route: String) {
     data object Search : Screen("search")
     data object Recents : Screen("recents")
     data object Connections : Screen("connections")
+    data object Analysis : Screen("analysis")
     data object Trash : Screen("trash")
     data object Settings : Screen("settings")
 }
@@ -158,6 +159,7 @@ fun AppNavigation(
                     },
                     hasAllFilesAccess = hasAllFilesAccess,
                     onRequestAllFilesAccess = onRequestAllFilesAccess,
+                    onNavigateToAnalysis = { navController.navigate(Screen.Analysis.route) },
                     onNavigateToCategory = { navController.navigate(Screen.Category.createRoute(it)) },
                     onNavigateToSearch = { navController.navigate(Screen.Search.route) },
                     onNavigateToRecents = { navController.navigate(Screen.Recents.route) },
@@ -269,6 +271,22 @@ fun AppNavigation(
                 TrashScreen(
                     viewModel = viewModel,
                     onNavigateBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(Screen.Analysis.route) {
+                val browseState by viewModel.browseState.collectAsState()
+                StorageAnalysisScreen(
+                    browser = viewModel,
+                    onNavigateToTrash = { navController.navigate(Screen.Trash.route) },
+                    showHidden = browseState.showHidden,
+                    hasAllFilesAccess = hasAllFilesAccess,
+                    onRequestAllFilesAccess = onRequestAllFilesAccess,
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenFolder = { path ->
+                        viewModel.openLocalRoot(path)
+                        navController.navigate(Screen.Browser.createRoute(path))
+                    },
                 )
             }
 
