@@ -43,7 +43,7 @@ internal fun FileSelectionToolbar(
     onAction: (SelectionToolbarAction) -> Unit,
     extraMenuItems: @Composable (closeMenu: () -> Unit) -> Unit = {},
 ) {
-    var menu by remember { mutableStateOf(false) }
+    var menu by remember(enabled) { mutableStateOf(false) }
     TopAppBar(
         title = { Text(pluralStringResource(R.plurals.items_selected, count, count)) },
         navigationIcon = {
@@ -55,7 +55,7 @@ internal fun FileSelectionToolbar(
             // Keep the browser's established action order.
             listOf(SelectionToolbarAction.COPY, SelectionToolbarAction.CUT, SelectionToolbarAction.RENAME,
                 SelectionToolbarAction.SHARE, SelectionToolbarAction.DELETE).filter { it in model.primaryActions }.forEach { action ->
-                IconButton(enabled = enabled, onClick = { onAction(action) }) { SelectionActionIcon(action, stringResource(actionLabel(action))) }
+                IconButton(enabled = enabled, onClick = { onAction(action) }) { SelectionActionIcon(action, stringResource(actionDescription(action))) }
             }
             Box {
                 IconButton(enabled = enabled, onClick = { menu = true }) {
@@ -81,6 +81,16 @@ internal fun FileSelectionToolbar(
             actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
     )
+}
+
+@StringRes
+private fun actionDescription(action: SelectionToolbarAction): Int = when (action) {
+    SelectionToolbarAction.COPY -> R.string.content_desc_copy
+    SelectionToolbarAction.CUT -> R.string.content_desc_cut
+    SelectionToolbarAction.RENAME -> R.string.content_desc_rename
+    SelectionToolbarAction.SHARE -> R.string.content_desc_share
+    SelectionToolbarAction.DELETE -> R.string.content_desc_delete
+    else -> actionLabel(action)
 }
 
 @StringRes
