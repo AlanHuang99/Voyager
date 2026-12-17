@@ -16,7 +16,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.voyagerfiles.ui.components.FileListItem
 import com.voyagerfiles.util.FileUtils
-import java.util.Date
+import androidx.compose.runtime.rememberCoroutineScope
+import com.voyagerfiles.data.index.CategoryIndexState
+import com.voyagerfiles.data.index.CategoryScanStatus
+import com.voyagerfiles.data.model.requireCurrentLocalFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,10 +60,13 @@ fun DuplicatesScreen(
     onNavigateBack: () -> Unit,
     viewModel: DuplicateViewModel = viewModel(),
     onScan: (() -> Unit)? = null,
+    sourceIndex: CategoryIndexState? = null,
+    showHidden: Boolean = false,
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
-    var openError by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var openError by remember(state.result) { mutableStateOf(false) }
     val excludedKeywords by viewModel.excludedDirectoryKeywords.collectAsState()
     var confirmRemoval by remember { mutableStateOf(false) }
     var showExclusions by rememberSaveable { mutableStateOf(false) }
@@ -73,7 +82,17 @@ fun DuplicatesScreen(
         LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("duplicate-results").padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 if (path.isNotBlank()) Text(path, style = MaterialTheme.typography.bodySmall)
-                Text(stringResource(R.string.duplicates_description))
+                if (sourceIndex == null) {
+                    Text(stringResource(R.string.duplicates_description))
+                } else {
+                    Text(stringResource(if (showHidden) R.string.category_hidden_included else R.string.category_hidden_excluded))
+                    if (sourceIndex.status == CategoryScanStatus.PARTIAL) {
+                        Text(stringResource(R.string.category_partial))
+                        Text(stringResource(R.string.category_coverage_counts, sourceIndex.coverage.sumOf { it.filesExamined },
+                            sourceIndex.coverage.sumOf { it.inaccessibleEntries }, sourceIndex.coverage.sumOf { it.skippedEntries }),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 TextButton(onClick = {
                     exclusionText = excludedKeywords.sorted().joinToString(", ")
                     showExclusions = true
@@ -95,6 +114,7 @@ fun DuplicatesScreen(
                     if (state.scanning) Text(stringResource(R.string.duplicates_examined, state.progress.examined))
                 }
                 state.message?.let { Text(it.asString()) }
+                state.removalMessage?.let { Text(it.asString()) }
                 if (openError) Text(stringResource(R.string.browser_file_open_failed))
             }
             state.result?.let { scan ->
@@ -102,7 +122,8 @@ fun DuplicatesScreen(
                     Text(stringResource(R.string.duplicates_summary, scan.groups.size, scan.filesExamined))
                     Text(stringResource(R.string.duplicates_scan_coverage, scan.unreadable, scan.missing, scan.changed, scan.linksSkipped, scan.excludedDirectories),
                         style = MaterialTheme.typography.bodySmall)
-                    if (scan.limited) Text(stringResource(R.string.duplicates_limited), color = MaterialTheme.colorScheme.error)
+                    if (scan.limited) Text(stringResource(if (sourceIndex != null) R.string.category_limited else R.string.duplicates_limited),
+                        color = MaterialTheme.colorScheme.error)
                     Text(stringResource(R.string.duplicates_keep_one), style = MaterialTheme.typography.bodySmall)
                 }
                 scan.groups.forEach { group ->
@@ -110,13 +131,18 @@ fun DuplicatesScreen(
                         Text(stringResource(R.string.duplicates_group, group.files.size, FileItem.formatFileSize(group.files.first().size)), style = MaterialTheme.typography.titleSmall)
                     }
                     items(group.files, key = { it.path }) { file ->
-                        val item = FileItem(File(file.path).name, file.path, false, file.size, Date(file.modified.toMillis()))
+                        val item = file.snapshot()
                         Column {
                             FileListItem(item, file.path in state.selected, true,
                                 onClick = { viewModel.toggle(file.path) }, onLongClick = { viewModel.toggle(file.path) },
                                 trailingContent = {
                                     IconButton(enabled = !state.removing && !state.scanning, onClick = {
-                                        openError = FileUtils.openFile(context, item).isFailure
+                                        scope.launch {
+                                            val current = withContext(Dispatchers.IO) {
+                                                runCatching { item.requireCurrentLocalFile() }.isSuccess
+                                            }
+                                            openError = !current || FileUtils.openFile(context, item).isFailure
+                                        }
                                     }) { Icon(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.analysis_inspect_file, item.name)) }
                                 })
                             Text(file.path, style = MaterialTheme.typography.bodySmall)

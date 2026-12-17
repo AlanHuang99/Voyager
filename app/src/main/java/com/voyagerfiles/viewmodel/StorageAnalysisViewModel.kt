@@ -124,7 +124,8 @@ class StorageAnalysisViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
-    suspend fun validate(file: FileItem): Boolean = withContext(Dispatchers.IO) {
-        index.isCurrent(file, FileUtils.getStorageVolumes(getApplication()), ::hasPermission)
+    suspend fun validate(files: List<FileItem>): Boolean = withContext(Dispatchers.IO) {
+        val volumes = FileUtils.getStorageVolumes(getApplication())
+        files.isNotEmpty() && files.all { index.isCurrent(it, volumes, ::hasPermission) }
     }
 }

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.voyagerfiles.R
 import com.voyagerfiles.data.model.FileItem
 import com.voyagerfiles.data.model.FileTypeFilter
+import com.voyagerfiles.data.model.LocalFileIdentity
 import com.voyagerfiles.util.StorageVolumeInfo
 import java.io.IOException
 import java.nio.file.Files
@@ -171,6 +172,7 @@ class StorageCategoryIndex(
                     size = if (attributes.isDirectory) 0 else attributes.size(),
                     lastModified = Date(attributes.lastModifiedTime().toMillis()),
                     isHidden = path.any { it.toString().startsWith('.') },
+                    localIdentity = LocalFileIdentity(attributes),
                 )
                 if ((!attributes.isDirectory || includeDirectories && depth > 0) && accepts(file)) {
                     if (matches.size == maxResults) throw CategoryResultLimit()
@@ -261,6 +263,7 @@ class StorageCategoryIndex(
             val sameTypeAndSize = if (file.isDirectory) attributes.isDirectory
                 else attributes.isRegularFile && attributes.size() == file.size
             inScope && sameTypeAndSize &&
+                (file.localIdentity == null || file.localIdentity == LocalFileIdentity(attributes)) &&
                 attributes.lastModifiedTime().toMillis() == file.lastModified.time && hasPermission()
         } catch (_: IOException) {
             false

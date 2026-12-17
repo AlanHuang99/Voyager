@@ -45,6 +45,7 @@ import com.voyagerfiles.data.repository.FileDownloader
 import com.voyagerfiles.data.repository.FileProvider
 import com.voyagerfiles.data.repository.FileProviderFactory
 import com.voyagerfiles.data.repository.LocalTrashManager
+import com.voyagerfiles.data.repository.removeIndexedFile
 import com.voyagerfiles.data.repository.StreamTransferProgress
 import com.voyagerfiles.security.AndroidCredentialCipher
 import com.voyagerfiles.playback.PlaybackEntry
@@ -709,14 +710,22 @@ class FileBrowserViewModel @JvmOverloads constructor(
         deletePaths(_browseState.value.selectedFiles.toList(), mode, clearSelectionAfter = true)
     }
 
-    fun deletePaths(
+    fun deletePaths(paths: List<String>, mode: DeleteMode? = null, clearSelectionAfter: Boolean = false) {
+        deleteTargets(paths, mode, clearSelectionAfter, null)
+    }
+
+    fun deleteIndexedFiles(files: List<FileItem>, mode: DeleteMode) {
+        val selected = files.associateBy { it.path }
+        deleteTargets(selected.keys.toList(), mode, false, selected)
+    }
+
+    private fun deleteTargets(
         paths: List<String>,
-        mode: DeleteMode? = null,
-        clearSelectionAfter: Boolean = false,
-        localFiles: Boolean = false,
+        mode: DeleteMode?,
+        clearSelectionAfter: Boolean,
+        indexed: Map<String, FileItem>?,
     ) {
-        val state = _browseState.value
-        val source = if (localFiles) FileSource.LOCAL else state.source
+        val source = if (indexed != null) FileSource.LOCAL else _browseState.value.source
         val selectedPaths = paths.toList()
         if (selectedPaths.isEmpty()) return
         val resolvedMode = mode ?: if (source == FileSource.LOCAL && useTrash.value) {
@@ -729,7 +738,7 @@ class FileBrowserViewModel @JvmOverloads constructor(
             return
         }
         val moveToTrash = resolvedMode == DeleteMode.TRASH
-        val provider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
+        val provider = fileProvider
         launchOperation(
             if (moveToTrash) R.string.progress_moving_to_trash else R.string.progress_deleting,
             if (moveToTrash) R.string.operation_trash else R.string.operation_delete,
@@ -738,7 +747,11 @@ class FileBrowserViewModel @JvmOverloads constructor(
             var failed = 0
             var firstError: Throwable? = null
             for (path in selectedPaths) {
-                val result = if (moveToTrash) trashManager.moveToTrash(path).map { Unit } else provider.delete(path)
+                val result = when {
+                    indexed != null -> removeIndexedFile(indexed.getValue(path), if (moveToTrash) trashManager else null)
+                    moveToTrash -> trashManager.moveToTrash(path).map { Unit }
+                    else -> provider.delete(path)
+                }
                 result.onFailure { error ->
                     failed++
                     operationController.recordFailure(error)

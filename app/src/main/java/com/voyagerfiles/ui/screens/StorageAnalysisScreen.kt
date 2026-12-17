@@ -123,7 +123,7 @@ fun StorageAnalysisScreen(
     val refresh = {
         selection.clear()
         deleteFiles = emptyList()
-        duplicates.clearScan()
+        duplicates.clearScan(keepRemoval = true)
         browser.refreshTrash()
         analysisViewModel.refresh(showHidden, hasAllFilesAccess)
     }
@@ -163,7 +163,8 @@ fun StorageAnalysisScreen(
             duplicates.cancelScan()
         } else if (status != CategoryScanStatus.SCANNING) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                duplicates.scanIndexed(state.analysis.files, analysisViewModel::hasPermission, force = false)
+                duplicates.scanIndexed(state.analysis.files, analysisViewModel::hasPermission, force = false,
+                    sourceLimited = status == CategoryScanStatus.LIMITED)
             }
         }
     }
@@ -175,12 +176,14 @@ fun StorageAnalysisScreen(
     BackHandler(selected.isNotEmpty()) { selection.clear() }
     if (section == "duplicates" && ready) {
         DuplicatesScreen("", { section = "overview" }, duplicates,
-            onScan = { duplicates.scanIndexed(state.analysis.files, analysisViewModel::hasPermission) })
+            onScan = { duplicates.scanIndexed(state.analysis.files, analysisViewModel::hasPermission,
+                sourceLimited = status == CategoryScanStatus.LIMITED) },
+            sourceIndex = state.index, showHidden = showHidden)
         return
     }
     fun validated(files: List<FileItem>, action: () -> Unit) {
         scope.launch(Dispatchers.Main.immediate) {
-            if (files.isNotEmpty() && files.all { analysisViewModel.validate(it) }) action()
+            if (analysisViewModel.validate(files)) action()
             else {
                 refresh()
                 snackbar.showSnackbar(context.getString(R.string.category_stale_file))
@@ -205,7 +208,7 @@ fun StorageAnalysisScreen(
     fun remove(mode: DeleteMode) {
         val files = deleteFiles
         deleteFiles = emptyList()
-        validated(files) { browser.deletePaths(files.map { it.path }, mode, localFiles = true) }
+        validated(files) { browser.deleteIndexedFiles(files, mode) }
     }
     val review = StorageReview.entries.firstOrNull { it.name == section }
     val title = when (section) {

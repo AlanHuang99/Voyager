@@ -181,6 +181,7 @@ fun BrowserScreen(
     onFindDuplicates: (String) -> Unit = {},
     hasAllFilesAccess: Boolean = true,
     onSearchSharedStorage: ((String) -> Unit)? = null,
+    onNavigateHome: () -> Unit = onNavigateBack,
 ) {
     val state by viewModel.browseState.collectAsState()
     val rootEditor by viewModel.rootEditor.collectAsState()
@@ -1220,7 +1221,7 @@ fun BrowserScreen(
             },
             onNavigateHome = {
                 showSessionsSheet = false
-                leaveBrowser()
+                onNavigateHome()
             },
             onDismiss = { showSessionsSheet = false },
         )

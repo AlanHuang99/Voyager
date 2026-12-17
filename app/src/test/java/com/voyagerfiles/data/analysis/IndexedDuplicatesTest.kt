@@ -3,6 +3,7 @@ package com.voyagerfiles.data.analysis
 import com.voyagerfiles.data.duplicates.DuplicateScanner
 import com.voyagerfiles.data.index.StorageCategoryIndex
 import com.voyagerfiles.data.model.FileItem
+import com.voyagerfiles.data.model.requireCurrentLocalFile
 import com.voyagerfiles.util.StorageVolumeInfo
 import java.io.File
 import java.nio.file.Files
@@ -77,5 +78,34 @@ class IndexedDuplicatesTest {
         job.join()
         assertTrue(job.isCancelled)
         assertFalse(completed)
+    }
+
+    @Test fun indexedCoverageCountsDistinctExcludedFoldersAndPreservesSourceLimit() = runBlocking {
+        val root = temp.newFolder()
+        val a = root.resolve("a").apply { writeText("same") }
+        val ignored = root.resolve("skip-me").apply { mkdir() }
+        val b = ignored.resolve("b").apply { writeText("same") }
+        val c = ignored.resolve("c").apply { writeText("same") }
+        val files = listOf(a, b, c).map(::snapshot)
+        val scanner = DuplicateScanner()
+        assertEquals(1, scanner.scanIndexed(files, emptySet()).groups.size)
+        val filtered = scanner.scanIndexed(files, setOf("skip-me"), sourceLimited = true)
+        assertTrue(filtered.groups.isEmpty())
+        assertEquals(1, filtered.excludedDirectories)
+        assertEquals(1, filtered.filesExamined)
+        assertTrue(filtered.limited)
+    }
+
+    @Test fun staleDuplicateCannotBeOpened() = runBlocking {
+        val root = temp.newFolder()
+        val a = root.resolve("a").apply { writeText("same") }
+        val b = root.resolve("b").apply { writeText("same") }
+        val group = DuplicateScanner().scanIndexed(listOf(a, b).map(::snapshot), emptySet()).groups.single()
+        val target = group.files.single { it.path == a.path }.snapshot()
+        assertEquals(a.toPath(), target.requireCurrentLocalFile())
+        val replacement = root.resolve("replacement").apply { writeText("diff") }
+        Files.setLastModifiedTime(replacement.toPath(), Files.getLastModifiedTime(a.toPath()))
+        Files.move(replacement.toPath(), a.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        assertTrue(runCatching { target.requireCurrentLocalFile() }.isFailure)
     }
 }

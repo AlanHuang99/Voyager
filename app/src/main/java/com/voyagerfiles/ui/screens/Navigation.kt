@@ -168,6 +168,7 @@ fun AppNavigation(
             ) {
                 BrowserScreen(
                     viewModel = viewModel,
+                    onNavigateHome = { navController.navigateHome() },
                     onNavigateBack = {
                         val previousRoute = navController.previousBackStackEntry?.destination?.route
                         if (previousRoute != null && previousRoute != Screen.Home.route) {
