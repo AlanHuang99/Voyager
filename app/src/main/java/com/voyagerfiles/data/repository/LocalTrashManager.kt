@@ -1,6 +1,8 @@
 package com.voyagerfiles.data.repository
 
+import com.voyagerfiles.data.model.FileItem
 import com.voyagerfiles.data.model.TrashEntry
+import com.voyagerfiles.data.model.requireCurrentLocalFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -20,9 +22,13 @@ class LocalTrashManager(
         .distinctBy { it.path }
         .sortedByDescending { it.path.length }
 
-    suspend fun moveToTrash(path: String): Result<TrashEntry> = withContext(Dispatchers.IO) {
+    suspend fun moveToTrash(path: String): Result<TrashEntry> = moveToTrash(path, null)
+
+    internal suspend fun moveFileToTrash(file: FileItem): Result<TrashEntry> = moveToTrash(file.path, file)
+
+    private suspend fun moveToTrash(path: String, expected: FileItem?): Result<TrashEntry> = withContext(Dispatchers.IO) {
         runCatching {
-            val source = File(path).canonicalFile
+            val source = expected?.requireCurrentLocalFile()?.toFile() ?: File(path).canonicalFile
             if (!source.exists()) throw IllegalArgumentException("Item no longer exists: $path")
             val root = rootFor(source) ?: throw IllegalArgumentException("Trash is not available for this location")
             val trashRoot = trashRoot(root)
@@ -47,14 +53,23 @@ class LocalTrashManager(
                     isDirectory = source.isDirectory,
                     deletedAt = deletedAt,
                 )
-                movePath(source, payload)
+                if (expected == null) {
+                    movePath(source, payload)
+                } else {
+                    // Never fall back to a recursive copy and delete for an indexed file.
+                    expected.requireCurrentLocalFile()
+                    if (!source.renameTo(payload)) throw IOException("Could not move the selected file to Trash")
+                }
                 if (!pendingDirectory.renameTo(finalDirectory)) {
-                    runCatching { movePath(payload, source) }
+                    runCatching {
+                        if (expected == null) movePath(payload, source)
+                        else java.nio.file.Files.move(payload.toPath(), source.toPath())
+                    }
                         .onFailure { restoreError -> throw IOException("Could not finalize Trash entry or restore the original", restoreError) }
                     throw IOException("Could not finalize Trash entry")
                 }
             } catch (error: Throwable) {
-                if (source.exists()) pendingDirectory.deleteRecursively()
+                if (!payload.exists()) pendingDirectory.deleteRecursively()
                 throw error
             }
 

@@ -14,6 +14,7 @@ class HomeLayoutTest {
                 HomeSection.STORAGE,
                 HomeSection.ACTIVE_SESSIONS,
                 HomeSection.QUICK_ACCESS,
+                HomeSection.RECENT_FILES,
                 HomeSection.REMOTE_CONNECTIONS,
                 HomeSection.BOOKMARKS,
                 HomeSection.FOLDERS,
@@ -36,6 +37,7 @@ class HomeLayoutTest {
                 HomeSection.STORAGE,
                 HomeSection.ACTIVE_SESSIONS,
                 HomeSection.QUICK_ACCESS,
+                HomeSection.RECENT_FILES,
                 HomeSection.REMOTE_CONNECTIONS,
                 HomeSection.BOOKMARKS,
             ),
@@ -93,5 +95,20 @@ class HomeLayoutTest {
             HomeLayout.fromPersisted(layout.persistedOrder, layout.persistedHidden),
         )
         assertEquals("STORAGE,QUICK_ACCESS", layout.persistedHidden)
+    }
+
+    @Test
+    fun existingLayoutsGainNewCardsWithoutLosingCustomization() {
+        val existingOrder = "FOLDERS,STORAGE,ACTIVE_SESSIONS,QUICK_ACCESS,REMOTE_CONNECTIONS,BOOKMARKS"
+        val layout = HomeLayout.fromPersisted(existingOrder, hidden = "QUICK_ACCESS")
+
+        assertEquals(existingOrder, layout.sectionOrder.take(6).joinToString(",") { it.name })
+        assertEquals(HomeSection.entries.toSet(), layout.sectionOrder.toSet())
+        assertEquals(setOf(HomeSection.QUICK_ACCESS), layout.hiddenSections)
+        val hidden = layout.sectionOrder.drop(6).fold(layout) { current, section ->
+            assertTrue(section in current.visibleSections)
+            current.withVisibility(section, visible = false)
+        }
+        assertEquals(hidden, HomeLayout.fromPersisted(hidden.persistedOrder, hidden.persistedHidden))
     }
 }
