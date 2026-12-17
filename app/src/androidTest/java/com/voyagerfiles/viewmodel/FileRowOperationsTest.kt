@@ -4,12 +4,13 @@ import android.app.Application
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import java.io.File
-import java.util.Date
 import com.voyagerfiles.data.model.FileItem
 import com.voyagerfiles.data.model.LocalFileIdentity
+import com.voyagerfiles.ui.text.resolve
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -34,7 +35,7 @@ class FileRowOperationsTest {
             mkdirs()
             resolve("target.txt").writeText("target")
             resolve("selected.txt").writeText("selected")
-        }
+        }.toPath().toRealPath().toFile()
     }
 
     @After
@@ -115,21 +116,15 @@ class FileRowOperationsTest {
         withTimeout(10_000) {
             while (browser.browseState.value.currentPath != destination.path || browser.browseState.value.isLoading) delay(25)
         }
-        suspend fun paste() {
-            withContext(Dispatchers.Main) { browser.paste() }
-            withTimeout(10_000) {
-                while (browser.operationState.value is OperationState.Running || browser.lastOperationResult.value == null) delay(25)
-            }
-        }
-        paste()
-        assertEquals(OperationOutcome.FAILED, browser.lastOperationResult.value?.outcome)
+        withContext(Dispatchers.Main) { browser.paste() }
+        browser.awaitOutcome(OperationOutcome.FAILED)
         assertEquals("selected", a.readText())
         assertEquals("target", saved.readText())
         assertEquals(0, destination.listFiles()!!.size)
         val reselected = snapshot(saved)
         withContext(Dispatchers.Main) { browser.copyIndexedToClipboard(listOf(reselected), cut = true) }
-        paste()
-        assertEquals(OperationOutcome.COMPLETED, browser.lastOperationResult.value?.outcome)
+        withContext(Dispatchers.Main) { browser.paste() }
+        browser.awaitOutcome()
         assertEquals("target", destination.resolve(saved.name).readText())
         assertEquals(false, saved.exists())
     }
@@ -140,22 +135,30 @@ class FileRowOperationsTest {
         val folder = root.resolve("snapshot").apply { mkdir() }
         val original = folder.resolve("target.txt").apply { writeText("indexed local file") }
         val renamed = folder.resolve("renamed.txt")
-        suspend fun completed(condition: () -> Boolean) = withTimeout(10_000) {
-            while (!condition() || viewModel.operationState.value is OperationState.Running) delay(25)
-        }
         withContext(Dispatchers.Main) { viewModel.renameIndexedFile(snapshot(original), renamed.name) }
-        completed { renamed.exists() }
+        viewModel.awaitOutcome()
+        check(renamed.isFile)
         val archive = folder.resolve("local.zip")
         withContext(Dispatchers.Main) {
             viewModel.createZip(listOf(renamed.path), archive.name, localItems = listOf(snapshot(renamed)))
         }
-        completed { archive.exists() }
+        viewModel.awaitOutcome()
+        check(archive.isFile)
         withContext(Dispatchers.Main) { viewModel.extractLocalArchive(snapshot(archive)) }
         val extracted = folder.resolve("local_extracted/renamed.txt")
-        completed { extracted.exists() }
+        viewModel.awaitOutcome()
+        check(extracted.isFile)
         assertEquals("indexed local file", extracted.readText())
         assertEquals("target", root.resolve("target.txt").readText())
         assertEquals(root.path, viewModel.browseState.value.currentPath)
+    }
+
+    private suspend fun FileBrowserViewModel.awaitOutcome(expected: OperationOutcome = OperationOutcome.COMPLETED) {
+        withTimeout(10_000) {
+            while (operationState.value is OperationState.Running || lastOperationResult.value == null) delay(25)
+        }
+        val message = snackbarMessage.value?.resolve(getApplication<Application>().resources)
+        assertEquals(message, expected, lastOperationResult.value?.outcome)
     }
 
     private suspend fun openRoot(): FileBrowserViewModel {
