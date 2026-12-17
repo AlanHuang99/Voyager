@@ -972,18 +972,18 @@ class FileBrowserViewModel @JvmOverloads constructor(
         return true
     }
 
-    fun copyToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true, localFiles: Boolean = false) {
+    fun copyToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true) {
         _clipboardPaths.value = paths
         _clipboardOperation.value = ClipboardOperation.COPY
-        clipboardProvider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
+        clipboardProvider = fileProvider
         if (clearSelectionAfter) clearSelection()
         showSnackbar(UiText.Plural(R.plurals.items_copied, paths.size, listOf(paths.size)))
     }
 
-    fun cutToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true, localFiles: Boolean = false) {
+    fun cutToClipboard(paths: List<String>, clearSelectionAfter: Boolean = true) {
         _clipboardPaths.value = paths
         _clipboardOperation.value = ClipboardOperation.CUT
-        clipboardProvider = if (localFiles) FileProviderFactory.createLocal() else fileProvider
+        clipboardProvider = fileProvider
         if (clearSelectionAfter) clearSelection()
         showSnackbar(UiText.Plural(R.plurals.items_cut, paths.size, listOf(paths.size)))
     }
