@@ -38,6 +38,11 @@ F-Droid verifies releases through its own build process, so a new GitHub release
   <img src="docs/screenshots/incoming-share.png" width="30%" alt="Incoming share with two files and Save here in the chosen folder">
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/recents.png" width="30%" alt="Recent files grouped by date">
+  <img src="docs/screenshots/storage-analysis.png" width="30%" alt="Manage storage showing space used and files to review">
+</p>
+
 ## Get started
 
 1. Open a storage location from Home. Grant Android's all-files access to browse shared storage, or continue in limited mode and choose a folder through Android's folder picker.
@@ -55,6 +60,8 @@ Settings lets you choose the search position, theme, Home sections, and remote d
 - Receive shared files from other apps and save them to a local folder, document tree, or remote server.
 - Use list, compact list, or grid views, local and remote image thumbnails, sorting, current-folder search, and file-type filters.
 - Search file and folder names across accessible mounted shared storage from Home or the browser menu. Open a matching folder or a file's containing folder.
+- Open Recent files from Home to search files by name or browse them by modification date.
+- Use Manage storage to see space used on each volume, open the largest folders, and review large files, old downloads, and duplicates.
 - Open per-file action menus in List and Compact views.
 - Browse Home media categories with saved sorting by name, size, modification date, or type. Bookmark local folders and keep multiple browser sessions open.
 - Hide and unhide local files and folders from their menus. Use Show hidden files to reveal hidden entries.

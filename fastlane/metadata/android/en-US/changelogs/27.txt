@@ -1,0 +1,1 @@
+Find recently modified files from Home, search by name, and filter by folder. Use Manage storage to see space used on each volume, open the largest folders, and review large files, old downloads, and duplicates. Voyager rechecks selected files before moving or deleting them.
