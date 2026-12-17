@@ -185,7 +185,8 @@ fun StorageAnalysisScreen(
         scope.launch(Dispatchers.Main.immediate) {
             if (analysisViewModel.validate(files)) action()
             else {
-                refresh()
+                deleteFiles = emptyList()
+                analysisViewModel.refresh(showHidden, hasAllFilesAccess)
                 snackbar.showSnackbar(context.getString(R.string.category_stale_file))
             }
         }
@@ -222,7 +223,10 @@ fun StorageAnalysisScreen(
         else -> review?.let { state.analysis.reviews[it].orEmpty() }.orEmpty()
     }
     LaunchedEffect(files, status) {
-        if (status != CategoryScanStatus.SCANNING) selection.retainCurrent(files)
+        if (status != CategoryScanStatus.SCANNING) {
+            selection.retainCurrent(files)
+            if (deleteFiles.any { selection.selected.value[it.path] != it }) deleteFiles = emptyList()
+        }
     }
     Scaffold(
         topBar = {

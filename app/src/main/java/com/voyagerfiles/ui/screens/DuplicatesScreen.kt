@@ -68,7 +68,7 @@ fun DuplicatesScreen(
     val scope = rememberCoroutineScope()
     var openError by remember(state.result) { mutableStateOf(false) }
     val excludedKeywords by viewModel.excludedDirectoryKeywords.collectAsState()
-    var confirmRemoval by remember { mutableStateOf(false) }
+    var confirmRemoval by remember(state.result, state.selected) { mutableStateOf(false) }
     var showExclusions by rememberSaveable { mutableStateOf(false) }
     var exclusionText by rememberSaveable { mutableStateOf("") }
     BackHandler { if (!state.removing) onNavigateBack() }
@@ -176,7 +176,7 @@ fun DuplicatesScreen(
             },
         )
     }
-    if (confirmRemoval && !state.removing) {
+    if (confirmRemoval && state.selected.isNotEmpty() && !state.removing) {
         DeleteChoiceDialog(DeleteChoiceDialogModel.local(state.selected.size, state.selected.firstOrNull()?.let { File(it).name }.orEmpty()),
             onDismiss = { confirmRemoval = false },
             onMoveToTrash = { confirmRemoval = false; viewModel.remove(useTrash = true) },

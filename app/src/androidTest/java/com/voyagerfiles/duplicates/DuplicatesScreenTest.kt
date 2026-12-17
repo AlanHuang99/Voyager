@@ -138,7 +138,8 @@ class DuplicatesScreenTest {
         compose.onNodeWithText("b.txt").performClick()
         compose.onNodeWithText("Remove selected (1)").performClick()
         compose.onNodeWithText("Delete permanently").performClick()
-        compose.waitUntil(5_000) { vm.state.value.message != null }
+        compose.waitUntil(5_000) { vm.state.value.removalMessage != null }
+        compose.onNodeWithText("Foreground start failed").assertExists()
         assertFalse(vm.state.value.removing)
         assertEquals("same", a.readText())
         assertEquals("same", b.readText())
