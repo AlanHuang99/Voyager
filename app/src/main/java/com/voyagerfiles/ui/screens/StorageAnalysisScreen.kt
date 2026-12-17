@@ -40,7 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,8 +59,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.voyagerfiles.R
 import com.voyagerfiles.app.VoyagerApp
@@ -76,6 +75,7 @@ import com.voyagerfiles.ui.components.FilePreviewStrip
 import com.voyagerfiles.ui.text.resolve
 import com.voyagerfiles.util.FileUtils
 import com.voyagerfiles.viewmodel.DeleteMode
+import com.voyagerfiles.viewmodel.ANALYSIS_REFRESH_INTERVAL_MS
 import com.voyagerfiles.viewmodel.DuplicateViewModel
 import com.voyagerfiles.viewmodel.FileBrowserViewModel
 import com.voyagerfiles.viewmodel.OperationState
@@ -83,6 +83,8 @@ import com.voyagerfiles.viewmodel.StorageAnalysisViewModel
 import java.io.File
 import java.text.NumberFormat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -125,25 +127,18 @@ fun StorageAnalysisScreen(
         browser.refreshTrash()
         analysisViewModel.refresh(showHidden, hasAllFilesAccess)
     }
-    DisposableEffect(lifecycle, showHidden, hasAllFilesAccess) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> {
-                    browser.refreshTrash()
+    LaunchedEffect(lifecycle, analysisViewModel, duplicates, showHidden, hasAllFilesAccess) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            try {
+                browser.refreshTrash()
+                while (isActive) {
                     analysisViewModel.refresh(showHidden, hasAllFilesAccess, force = false)
+                    delay(ANALYSIS_REFRESH_INTERVAL_MS)
                 }
-                Lifecycle.Event.ON_STOP -> duplicates.cancelScan()
-                else -> Unit
+            } finally {
+                duplicates.cancelScan()
+                analysisViewModel.cancel()
             }
-        }
-        lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !hasAllFilesAccess) {
-            browser.refreshTrash()
-            analysisViewModel.refresh(showHidden, hasAllFilesAccess, force = false)
-        }
-        onDispose {
-            lifecycle.removeObserver(observer)
-            duplicates.cancelScan()
         }
     }
     LaunchedEffect(operationResult) {
@@ -163,15 +158,18 @@ fun StorageAnalysisScreen(
     val status = state.index.status
     val ready = status in setOf(CategoryScanStatus.COMPLETE, CategoryScanStatus.PARTIAL, CategoryScanStatus.LIMITED) ||
         (status == CategoryScanStatus.SCANNING && state.analysis.files.isNotEmpty())
-    LaunchedEffect(status, section, state.analysis.files) {
-        if (section == "duplicates" && ready && status != CategoryScanStatus.SCANNING) {
-            duplicates.scanIndexed(state.analysis.files, analysisViewModel::hasPermission, force = false)
+    LaunchedEffect(lifecycle, section, status, state.analysis.files, duplicates) {
+        if (section != "duplicates" || !ready) {
+            duplicates.cancelScan()
+        } else if (status != CategoryScanStatus.SCANNING) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                duplicates.scanIndexed(state.analysis.files, analysisViewModel::hasPermission, force = false)
+            }
         }
     }
     LaunchedEffect(section) {
         selection.clear()
         if (section != "overview") reviewListState.scrollToItem(0)
-        if (section != "duplicates") duplicates.cancelScan()
     }
     BackHandler(section != "overview" && !duplicateState.removing) { section = "overview" }
     BackHandler(selected.isNotEmpty()) { selection.clear() }

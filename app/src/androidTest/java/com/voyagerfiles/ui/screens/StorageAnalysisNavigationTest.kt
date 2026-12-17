@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Environment
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -44,10 +45,10 @@ class StorageAnalysisNavigationTest {
         val root = File(Environment.getExternalStorageDirectory(), "Download/VoyagerAnalysisUI-$id").apply { mkdirs() }
         val a = root.resolve("analysis-original-$id.txt").apply { writeText("duplicate fixture $id") }
         val b = root.resolve("analysis-copy-$id.txt").apply { writeText(a.readText()) }
-        val large = root.resolve("Device backup.bin").apply {
+        val large = root.resolve("Device backup-$id.bin").apply {
             RandomAccessFile(this, "rw").use { it.setLength(128L * 1024 * 1024) }
         }
-        val archive = root.resolve("Holiday photos.zip").apply { writeText("archive fixture") }
+        val archive = root.resolve("Holiday photos-$id.zip").apply { writeText("archive fixture") }
         root.resolve("Voyager.apk").writeText("installer fixture")
         root.resolve("Summer photo.png").apply {
             outputStream().use { output ->
@@ -84,6 +85,19 @@ class StorageAnalysisNavigationTest {
             compose.waitUntil(30_000) {
                 compose.onAllNodesWithTag("storage-analysis-ready").fetchSemanticsNodes().isNotEmpty()
             }
+
+            compose.onNodeWithContentDescription("More").performClick()
+            compose.onNodeWithText("Largest folders").performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("storage-analysis-results")))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("storage-analysis-results").performScrollToNode(hasText(root.name))
+            compose.onNodeWithText(root.name).performTouchInput { longClick() }
+            compose.onNodeWithContentDescription("Select all visible").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Delete").assertDoesNotExist()
+            compose.onNodeWithText("Largest folders").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Back").performClick()
 
             compose.onNodeWithTag("storage-analysis-results").performScrollToNode(hasText("Large files"))
             compose.onNodeWithText("Large files").performClick()
@@ -126,6 +140,18 @@ class StorageAnalysisNavigationTest {
             runBlocking { preferences.setHomeLayout(previousLayout) }
             root.deleteRecursively()
         }
+    }
+
+    @Test fun resumingHomeDoesNotStartStorageAnalysis() {
+        assumeTrue(Environment.isExternalStorageManager())
+        val app = compose.activity.application as VoyagerApp
+        val model = app.storageAnalysisViewModel
+        compose.runOnIdle { model.refresh(app.browserViewModel.browseState.value.showHidden, false) }
+        val before = model.state.value
+        assertEquals(CategoryScanStatus.DENIED, before.index.status)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.runOnIdle { assertSame(before, model.state.value) }
     }
 
     @Test fun cachedAnalysisSurvivesBackgroundingAndActivityRecreation() {

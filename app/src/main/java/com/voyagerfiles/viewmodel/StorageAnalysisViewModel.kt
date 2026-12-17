@@ -21,15 +21,13 @@ import com.voyagerfiles.util.StorageVolumeInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+internal const val ANALYSIS_REFRESH_INTERVAL_MS = 60_000L
 
 data class AnalyzedVolume(val volume: StorageVolumeInfo, val storage: StorageInfo)
 data class StorageAnalysisState(
@@ -44,7 +42,6 @@ class StorageAnalysisViewModel(application: Application) : AndroidViewModel(appl
     private val index = StorageCategoryIndex()
     private var job: Job? = null
     private var lastShowHidden: Boolean? = null
-    private var foregroundJob: Job? = null
     private var cached: StorageAnalysisState? = null
     private var updatedAt = 0L
     private var lastOperation: OperationResult? = null
@@ -53,24 +50,6 @@ class StorageAnalysisViewModel(application: Application) : AndroidViewModel(appl
         if (result === lastOperation) return false
         lastOperation = result
         return true
-    }
-
-    fun start(showHidden: Flow<Boolean>) {
-        if (foregroundJob?.isActive == true) return
-        foregroundJob = viewModelScope.launch {
-            showHidden.collectLatest { hidden ->
-                while (isActive) {
-                    refresh(hidden, hasPermission(), force = false)
-                    delay(60_000)
-                }
-            }
-        }
-    }
-
-    fun stop() {
-        foregroundJob?.cancel()
-        foregroundJob = null
-        cancel()
     }
 
     fun hasPermission(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -82,7 +61,7 @@ class StorageAnalysisViewModel(application: Application) : AndroidViewModel(appl
     fun refresh(showHidden: Boolean, accessGranted: Boolean, force: Boolean = true) {
         val allowed = accessGranted && hasPermission()
         if (!force && allowed && lastShowHidden == showHidden &&
-            (job?.isActive == true || (cached != null && SystemClock.elapsedRealtime() - updatedAt < 60_000))) return
+            (job?.isActive == true || (cached != null && SystemClock.elapsedRealtime() - updatedAt < ANALYSIS_REFRESH_INTERVAL_MS))) return
         job?.cancel()
         if (!allowed || lastShowHidden != showHidden) cached = null
         val previous = if (lastShowHidden == showHidden) state.value else StorageAnalysisState()
