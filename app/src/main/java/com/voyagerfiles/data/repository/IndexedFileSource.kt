@@ -17,18 +17,7 @@ internal class IndexedFileSource(files: List<FileItem>) : FileProvider by LocalF
     }
 
     override suspend fun getInputStream(path: String): Result<InputStream> = withContext(Dispatchers.IO) {
-        runCatching {
-            val file = selected.getValue(path)
-            val stream = Files.newInputStream(file.requireCurrentLocalFile(), NOFOLLOW_LINKS)
-            try {
-                // Conflict resolution and opening the stream can both outlive the previous check.
-                file.requireCurrentLocalFile()
-                stream
-            } catch (error: Throwable) {
-                stream.close()
-                throw error
-            }
-        }
+        runCatching { selected.getValue(path).openIndexedInput() }
     }
 
     override suspend fun rename(oldPath: String, newName: String): Result<FileItem> = withContext(Dispatchers.IO) {
@@ -39,4 +28,16 @@ internal class IndexedFileSource(files: List<FileItem>) : FileProvider by LocalF
     }
 
     override suspend fun delete(path: String): Result<Unit> = removeIndexedFile(selected.getValue(path), null)
+}
+
+/** Check both sides of the open, then read only the acquired stream. */
+internal fun FileItem.openIndexedInput(): InputStream {
+    val stream = Files.newInputStream(requireCurrentLocalFile(), NOFOLLOW_LINKS)
+    try {
+        requireCurrentLocalFile()
+        return stream
+    } catch (error: Throwable) {
+        stream.close()
+        throw error
+    }
 }

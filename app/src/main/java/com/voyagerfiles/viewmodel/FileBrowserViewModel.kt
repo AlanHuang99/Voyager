@@ -905,8 +905,8 @@ class FileBrowserViewModel @JvmOverloads constructor(
     }
 
     fun extractLocalArchive(file: FileItem) {
-        val provider = fileProvider as? LocalFileProvider ?: LocalFileProvider()
-        launchArchiveExtraction(file, File(file.path).parent ?: return, false, provider)
+        // An extraction from Recent files has no browser session to authorize later folder removal.
+        launchArchiveExtraction(file, File(file.path).parent ?: return, false, LocalFileProvider())
     }
 
     private fun launchArchiveExtraction(

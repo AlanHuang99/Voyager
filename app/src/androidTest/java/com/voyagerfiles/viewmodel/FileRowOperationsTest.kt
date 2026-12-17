@@ -97,14 +97,49 @@ class FileRowOperationsTest {
         assertEquals(ClipboardOperation.CUT, viewModel.clipboardOperation.value)
     }
 
+    private fun snapshot(file: File) = FileItem(file.name, file.path, false, file.length(), Date(file.lastModified()),
+        localIdentity = LocalFileIdentity(Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)))
+
+    @Test
+    fun indexedPasteRejectsAnUnrelatedFileAndMovesTheOriginalOnReselection() = runBlocking {
+        val browser = openRoot()
+        val a = root.resolve("target.txt")
+        val b = root.resolve("selected.txt")
+        val saved = root.resolve("saved.txt")
+        val destination = root.resolve("empty").apply { check(mkdir()) }
+        val selected = snapshot(a)
+        withContext(Dispatchers.Main) { browser.copyIndexedToClipboard(listOf(selected), cut = true) }
+        check(a.renameTo(saved))
+        check(b.renameTo(a))
+        withContext(Dispatchers.Main) { browser.navigateTo(destination.path) }
+        withTimeout(10_000) {
+            while (browser.browseState.value.currentPath != destination.path || browser.browseState.value.isLoading) delay(25)
+        }
+        suspend fun paste() {
+            withContext(Dispatchers.Main) { browser.paste() }
+            withTimeout(10_000) {
+                while (browser.operationState.value is OperationState.Running || browser.lastOperationResult.value == null) delay(25)
+            }
+        }
+        paste()
+        assertEquals(OperationOutcome.FAILED, browser.lastOperationResult.value?.outcome)
+        assertEquals("selected", a.readText())
+        assertEquals("target", saved.readText())
+        assertEquals(0, destination.listFiles()!!.size)
+        val reselected = snapshot(saved)
+        withContext(Dispatchers.Main) { browser.copyIndexedToClipboard(listOf(reselected), cut = true) }
+        paste()
+        assertEquals(OperationOutcome.COMPLETED, browser.lastOperationResult.value?.outcome)
+        assertEquals("target", destination.resolve(saved.name).readText())
+        assertEquals(false, saved.exists())
+    }
+
     @Test
     fun indexedLocalRenameAndArchivesUseTheirOwnFolder() = runBlocking {
         val viewModel = openRoot()
         val folder = root.resolve("snapshot").apply { mkdir() }
         val original = folder.resolve("target.txt").apply { writeText("indexed local file") }
         val renamed = folder.resolve("renamed.txt")
-        fun snapshot(file: File) = FileItem(file.name, file.path, false, file.length(), Date(file.lastModified()),
-            localIdentity = LocalFileIdentity(Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)))
         suspend fun completed(condition: () -> Boolean) = withTimeout(10_000) {
             while (!condition() || viewModel.operationState.value is OperationState.Running) delay(25)
         }

@@ -1,6 +1,7 @@
 package com.voyagerfiles.viewmodel
 
 import com.voyagerfiles.data.archive.ArchiveExtractionReport
+import com.voyagerfiles.data.archive.ArchiveService
 import com.voyagerfiles.data.index.StorageCategoryIndex
 import com.voyagerfiles.data.model.FileItem
 import com.voyagerfiles.data.repository.IndexedFileSource
@@ -17,10 +18,12 @@ import org.junit.rules.TemporaryFolder
 class IndexedTransferTest {
     @get:Rule val temporary = TemporaryFolder()
     private val root get() = temporary.root.canonicalFile
-    private suspend fun source(): IndexedFileSource {
+    private suspend fun snapshots(suffix: String = ".txt"): List<FileItem> {
         val volumes = listOf(StorageVolumeInfo("fixture", root.path, true, false, StorageVolumeInfo.STATE_MOUNTED))
-        return IndexedFileSource(StorageCategoryIndex().search(".txt", volumes, false) { true }.last().files)
+        return StorageCategoryIndex().search(suffix, volumes, false) { true }.last().files
     }
+
+    private suspend fun source() = IndexedFileSource(snapshots())
 
     @Test fun pasteNeverMovesOrCopiesAReplacement() = runBlocking {
         val original = root.resolve("a.txt").apply { writeText("original") }
@@ -59,6 +62,32 @@ class IndexedTransferTest {
         FileOperationCoordinator.movePath(source(), LocalFileProvider(), file.path, dest.path).getOrThrow()
         assertFalse(file.exists())
         assertEquals("original", dest.resolve("a.txt").readText())
+    }
+
+    @Test fun creatingZipRejectsReplacementOfLaterEntry() = runBlocking {
+        root.resolve("a.txt").writeText("first")
+        val second = root.resolve("b.txt").apply { writeText("second") }
+        val result = ArchiveService.createZip(LocalFileProvider(), snapshots(), root.path, "selected.zip") { progress ->
+            if (progress.totalEntries == 2 && progress.completedEntries == 1 && !root.resolve("saved").exists()) {
+                check(second.renameTo(root.resolve("saved")))
+                second.writeText("unselected")
+            }
+        }
+        assertEquals("unselected", second.readText())
+        assertTrue(result.isFailure)
+        assertFalse(root.resolve("selected.zip").exists())
+    }
+
+    @Test fun extractingZipRejectsReplacementBeforeOpening() = runBlocking {
+        root.resolve("a.txt").writeText("first")
+        val local = LocalFileProvider()
+        ArchiveService.createZip(local, snapshots(), root.path, "selected.zip").getOrThrow()
+        val archive = snapshots(".zip").single()
+        check(root.resolve("selected.zip").renameTo(root.resolve("saved")))
+        root.resolve("a.txt").writeText("unselected")
+        ArchiveService.createZip(local, snapshots(), root.path, "selected.zip").getOrThrow()
+        assertTrue(ArchiveService.extract(local, archive, root.path).isFailure)
+        assertFalse(root.resolve("selected_extracted").exists())
     }
 
     @Test fun partialArchiveCleanupRequiresTheOriginalProvider() {

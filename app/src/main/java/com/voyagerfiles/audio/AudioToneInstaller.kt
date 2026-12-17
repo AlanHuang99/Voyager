@@ -12,6 +12,7 @@ import android.provider.Settings
 import com.voyagerfiles.data.model.FileItem
 import com.voyagerfiles.data.model.FileSource
 import com.voyagerfiles.data.repository.ForwardingOutputStream
+import com.voyagerfiles.data.repository.openIndexedInput
 import com.voyagerfiles.data.repository.StreamTransfer
 import com.voyagerfiles.data.repository.StreamTransferProgress
 import com.voyagerfiles.data.repository.TransferCancellation
@@ -43,7 +44,7 @@ class AudioToneInstaller(private val context: Context) {
         val original = RingtoneManager.getActualDefaultRingtoneUri(context, tone.ringtoneType)
         try {
             val input = when (file.source) {
-                FileSource.LOCAL -> File(file.path).inputStream()
+                FileSource.LOCAL -> if (file.localIdentity != null) file.openIndexedInput() else File(file.path).inputStream()
                 FileSource.SAF -> resolver.openInputStream(Uri.parse(file.path))
                     ?: throw IOException("The audio document is no longer accessible.")
                 else -> error("Unsupported audio source")

@@ -1,6 +1,8 @@
 package com.voyagerfiles.data.archive
 
 import com.voyagerfiles.data.model.FileItem
+import com.voyagerfiles.data.model.requireCurrentLocalFile
+import com.voyagerfiles.data.repository.openIndexedInput
 import com.voyagerfiles.data.repository.FileProvider
 import com.voyagerfiles.data.repository.LocalFileProvider
 import com.voyagerfiles.data.repository.NewFile
@@ -112,6 +114,10 @@ object ArchiveService {
         }
     }
 
+    private suspend fun FileProvider.openSource(file: FileItem): InputStream =
+        if (this is LocalFileProvider && file.localIdentity != null) file.openIndexedInput()
+        else getInputStream(file.path).getOrThrow()
+
     suspend fun extract(
         provider: FileProvider,
         archive: FileItem,
@@ -147,14 +153,14 @@ object ArchiveService {
             tree = extractionTree
 
             val sourceSize = archive.size.takeIf { it > 0 }
-            provider.getInputStream(archive.path).getOrThrow().use { input ->
+            provider.openSource(archive).use { input ->
                 val abort = TransferCancellation.registerAbort { abortInput(input) }
                 try {
                     extractionTree.withParallelWrites(provider.parallelWrites) {
                         if (format == ArchiveFormat.ZIP) {
                             extractionTree.sourceErrorsSkippable = true
                             // A readable local ZIP is opened in place; anything else is copied first.
-                            val localArchive = File(archive.path).takeIf { provider is LocalFileProvider && it.canRead() }
+                            val localArchive = archive.takeIf { provider is LocalFileProvider && File(it.path).canRead() }
                             extractZip(input, localArchive, sourceSize, extractionTree)
                         } else {
                             // Stream formats have no index, so progress follows the compressed input.
@@ -282,7 +288,7 @@ object ArchiveService {
             var entryBytes = 0L
             try {
                 if (!planned.item.isDirectory) {
-                    provider.getInputStream(planned.item.path).getOrThrow().use { input ->
+                    provider.openSource(planned.item).use { input ->
                         StreamTransfer.copy(input, zip, planned.entryName, totalBytes = null) { copied ->
                             entryBytes = copied.bytesTransferred
                             report(planned.entryName, entryBytes)
@@ -326,16 +332,19 @@ object ArchiveService {
 
     private suspend fun extractZip(
         input: InputStream,
-        localArchive: File?,
+        localArchive: FileItem?,
         sourceSize: Long?,
         tree: ExtractionTree,
     ) {
-        if (localArchive != null) return extractZipFile(localArchive, tree)
+        if (localArchive != null) return extractZipFile(File(localArchive.path), tree, localArchive)
         withSpooledArchive(input, ".zip", sourceSize, tree::reportReadingSource) { extractZipFile(it, tree) }
     }
 
-    private suspend fun extractZipFile(file: File, tree: ExtractionTree) {
+    private suspend fun extractZipFile(file: File, tree: ExtractionTree, expected: FileItem? = null) {
+        // The ZIP reader opens its own handle for random access.
+        if (expected?.localIdentity != null) expected.requireCurrentLocalFile()
         ZipFile.builder().setFile(file).get().use { zip ->
+            if (expected?.localIdentity != null) expected.requireCurrentLocalFile()
             val entries = zip.entries.toList()
             entries.forEach { entry -> validateZipEntry(entry, zip.canReadEntryData(entry)) }
             val fileSizes = entries.filterNot(::isZipDirectory).map { it.size }

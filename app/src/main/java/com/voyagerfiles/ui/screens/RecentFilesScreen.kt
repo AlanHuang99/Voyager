@@ -200,7 +200,15 @@ fun RecentFilesScreen(
         ShareIntentPlan.forFiles(selectedFiles) != null, selectedFiles.singleOrNull()?.let(::canOpenWith) == true)
     val archiveActions = BrowserArchiveActions.forSelection(selectedFiles)
     val defaultArchiveName = stringResource(R.string.browser_archive_default_name)
-    val setAudioTone = rememberAudioToneAction(browser::setAudioTone) {
+    val setAudioTone = rememberAudioToneAction({ request, tone ->
+        // Settings may return after the selected file changed or disappeared.
+        val snapshot = selection.selected.value[request.path]
+        if (snapshot == null) {
+            scope.launch { snackbar.showSnackbar(context.getString(R.string.category_stale_file)) }
+        } else {
+            validated(listOf(snapshot)) { browser.setAudioTone(snapshot, tone) }
+        }
+    }) {
         scope.launch { snackbar.showSnackbar(context.getString(R.string.audio_tone_permission)) }
     }
     fun selectionAction(action: SelectionToolbarAction) {
