@@ -79,6 +79,8 @@ class DuplicateViewModel @JvmOverloads constructor(
         }
     }
 
+    fun coversIndex(files: List<FileItem>): Boolean = indexedFiles == files
+
     fun scanIndexed(files: List<FileItem>, hasPermission: () -> Boolean, force: Boolean = true, sourceLimited: Boolean = false) {
         if (state.value.removing) return
         if (force || indexedFiles != files || indexedLimited != sourceLimited) {

@@ -100,8 +100,9 @@ fun DuplicatesScreen(
                     Text(stringResource(R.string.duplicates_exclude_folders))
                 }
                 Row {
-                    TextButton(onClick = { (onScan ?: { viewModel.scan(path) })() }, enabled = !state.scanning && !state.removing) {
-                        Text(stringResource(R.string.duplicates_scan))
+                    TextButton(onClick = { (onScan ?: { viewModel.scan(path) })() },
+                        enabled = !state.scanning && !state.removing && sourceIndex?.status != CategoryScanStatus.SCANNING) {
+                        Text(stringResource(if (sourceIndex == null) R.string.duplicates_scan else R.string.content_desc_refresh))
                     }
                     if (state.scanning) TextButton(onClick = viewModel::cancelScan) { Text(stringResource(R.string.action_cancel)) }
                     TextButton(onClick = { confirmRemoval = true }, enabled = state.selected.isNotEmpty() && !state.removing && !state.scanning) {

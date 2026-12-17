@@ -315,7 +315,9 @@ fun StorageAnalysisScreen(
                             StorageAction(Icons.AutoMirrored.Filled.InsertDriveFile, stringResource(R.string.analysis_largest_files),
                                 FileItem.formatFileSize(state.analysis.largeFiles.sumOf { it.size })) { section = "files" }
                             StorageAction(Icons.Filled.ContentCopy, stringResource(R.string.analysis_duplicates),
-                                duplicateState.result?.let { scan -> FileItem.formatFileSize(scan.groups.sumOf { it.files.first().size * (it.files.size - 1) }) }) {
+                                duplicateState.result?.takeIf { duplicates.coversIndex(state.analysis.files) }?.let { scan ->
+                                    FileItem.formatFileSize(scan.groups.sumOf { it.files.first().size * (it.files.size - 1) })
+                                }) {
                                 section = "duplicates"
                             }
                             StorageAction(Icons.Filled.DeleteOutline, stringResource(R.string.home_trash),
