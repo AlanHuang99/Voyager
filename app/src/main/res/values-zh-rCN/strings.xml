@@ -570,5 +570,5 @@
     <string name="analysis_old_downloads">Old downloads</string>
     <string name="analysis_review_files">Review files</string>
     <string name="analysis_incomplete">Some files could not be scanned</string>
-    <string name="analysis_calculating">Calculating… %1$d files</string>
+    <string name="analysis_calculating">Files checked: %1$d</string>
 </resources>

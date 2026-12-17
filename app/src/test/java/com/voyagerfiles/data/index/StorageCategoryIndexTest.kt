@@ -209,6 +209,7 @@ class StorageCategoryIndexTest {
         assertEquals(0L, totals.single().size)
         val selection = IndexedFileSelection()
         selection.selectAll(totals)
+        assertTrue(selection.selected.value.isEmpty())
         selection.toggle(totals.single())
         assertTrue(selection.selected.value.isEmpty())
         assertEquals("unlisted", hidden.readText())
