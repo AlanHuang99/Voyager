@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.media.MediaScannerConnection
 import android.os.Environment
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso.pressBack
@@ -44,7 +48,7 @@ class RecentFilesNavigationTest {
         assumeTrue(Environment.isExternalStorageManager())
         val root = File(Environment.getExternalStorageDirectory(), "VoyagerRecentUI-${UUID.randomUUID()}").apply { mkdirs() }
         val file = root.resolve("Trip notes-${root.name}.txt").apply { writeText("recent fixture") }
-        val camera = root.resolve("Camera").apply { mkdir() }
+        val camera = root.resolve("Camera-${root.name}").apply { mkdir() }
         val photo = camera.resolve("Sunset-${root.name}.png").apply {
             outputStream().use { output ->
                 Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFFFB74D.toInt()) }
@@ -105,12 +109,17 @@ class RecentFilesNavigationTest {
             compose.waitUntil(30_000) { compose.onAllNodesWithText(file.name).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Today").assertIsDisplayed()
 
-            compose.onNodeWithText("Camera").performScrollTo().performClick()
+            compose.onNodeWithTag("recent-files-results").performScrollToIndex(0)
+            val folders = compose.onNode(hasScrollToIndexAction() and hasAnyAncestor(hasTestTag("recent-files-results")))
+            folders.performScrollToNode(hasText(camera.name))
+            compose.onNodeWithText(camera.name).performClick()
             compose.onNodeWithText(file.name).assertDoesNotExist()
             compose.onNodeWithText(photo.name).assertIsDisplayed()
-            compose.onNodeWithText("All").performScrollTo().performClick()
+            folders.performScrollToIndex(0)
+            compose.onNodeWithText("All").performClick()
+            compose.onNodeWithTag("recent-files-results").performScrollToIndex(2)
             compose.onNodeWithContentDescription("Search").performClick()
-            compose.onNodeWithTag("recent-search").performScrollTo().performTextInput("missing-file")
+            compose.onNodeWithTag("recent-search").assertIsDisplayed().performTextInput("missing-file")
             compose.onNodeWithText("No matching files").assertIsDisplayed()
             compose.onNodeWithTag("recent-search").performTextClearance()
             compose.onNodeWithTag("recent-search").performTextInput("TRIP")

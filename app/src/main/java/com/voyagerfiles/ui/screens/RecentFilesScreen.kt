@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -136,6 +137,7 @@ fun RecentFilesScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val resultsState = rememberLazyListState()
     val visibleFiles = remember(state.files, query, folder) { filterRecentFiles(state.files, query, folder) }
     val folders = remember(state.files) { state.files.mapNotNull { File(it.path).parent }.distinct() }
     val busy = operation is OperationState.Running
@@ -311,8 +313,10 @@ fun RecentFilesScreen(
                         }
                         IconButton(onClick = {
                             searching = !searching
-                            if (searching) scrollBehavior.state.heightOffset = scrollBehavior.state.heightOffsetLimit
-                            else {
+                            if (searching) {
+                                scrollBehavior.state.heightOffset = scrollBehavior.state.heightOffsetLimit
+                                resultsState.requestScrollToItem(0)
+                            } else {
                                 query = ""
                                 focusManager.clearFocus()
                             }
@@ -339,7 +343,7 @@ fun RecentFilesScreen(
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val gridColumns = ((maxWidth - 8.dp) / 108.dp).toInt().coerceAtLeast(1)
-            LazyColumn(Modifier.fillMaxSize().testTag("recent-files-results")) {
+            LazyColumn(Modifier.fillMaxSize().testTag("recent-files-results"), state = resultsState) {
                 if (searching && selected.isEmpty()) {
                     item(key = "search") {
                         OutlinedTextField(
